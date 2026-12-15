@@ -46,6 +46,7 @@ js/
   scan.js           Scan a sign from a photo
   find.js           Find a spot for a whole visit
   alerts.js         snow emergencies and big events
+  partners.js       garage partner preview, only with ?demo=partners (sample garages)
   app.js            boot order
 lib/                MapLibre GL 4.7.1 (bundled; no map tiles needed)
 data/<city>/        geo.json · rules.json · zones.json · details.json

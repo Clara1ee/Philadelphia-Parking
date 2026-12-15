@@ -1253,3 +1253,81 @@ aside {
 [hidden] {
   display: none !important;
 }
+
+/* ---------- garage partner preview (?demo=partners) ---------- */
+.gm.partner {
+  box-shadow:
+    0 0 0 1.5px #b07800,
+    0 3px 8px #0004;
+}
+.gm.partner b {
+  background: var(--amb);
+  color: #15181c;
+}
+.sponsor {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--amb);
+  color: #15181c;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.partner-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--amb);
+  border-radius: 10px;
+  background: var(--soft);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.partner-row .star {
+  color: var(--amb);
+  font-size: 20px;
+  line-height: 1;
+}
+.partner-row b,
+.partner-row small,
+.partner-row em {
+  display: block;
+}
+.partner-row small {
+  color: var(--mute);
+}
+.partner-row em {
+  margin-top: 2px;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ambink);
+}
+.box.deal {
+  border-left: 4px solid var(--amb);
+}
+.box.deal code {
+  font-weight: 800;
+}
+.demo-ribbon {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  padding: 4px 10px;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: var(--amb);
+  color: #15181c;
+  font-size: 12px;
+  font-weight: 800;
+  pointer-events: none;
+}

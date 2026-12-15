@@ -284,6 +284,7 @@ function renderCurb() {
   <div class="big v ${now.kind === 'c' ? 'u' : now.kind}"><span class="sym" aria-hidden="true">${KIND_SYMBOL[now.kind] || (now.kind === 'c' ? KIND_SYMBOL.u : KIND_SYMBOL.p)}</span><span><b>${escapeHtml(big)}</b><small>${escapeHtml(sub)}</small></span></div>
   <div class="acts"><button type="button" class="pri" id="park">${icon('car')}I parked here</button>${HAS_CLAUDE ? `<button type="button" id="scanb">${icon('scan')}Scan the sign</button>` : ''}${metered ? `<a href="${CITY.pay.url}" target="_blank" rel="noopener">Pay with ${CITY.pay.name} ↗</a>` : ''}</div>
   ${warnings(segment).join('')}
+  ${partnerNearCurb(curb, now.kind)}
   <h4>When can I park here?</h4>
   <ul class="sched">${rows}</ul>
   <div class="bar">${bar}</div><div class="ticks">${ticks}</div>
@@ -295,6 +296,7 @@ function renderCurb() {
   <div class="box"><b>Not in public data for this spot</b>${escapeHtml(capitalize(CITY.unknown(curb).join(', ')))}. If a sign says something different, the sign wins.</div>
   <div id="xtra"></div><div id="repbox"></div>
   <div class="btns">${HAS_CLAUDE ? '<button type="button" id="repb">Report a problem</button>' : ''}<button type="button" id="cp">Copy summary</button><a href="${mapsLink(curb.lat, curb.lng)}" target="_blank" rel="noopener">Open in Maps</a></div>`;
+  wirePartnerRows($('panel'), renderCurb);
   for (const row of $('panel').querySelectorAll('[data-z]'))
     row.onclick = () => {
       const zone = cityData.zones[+row.dataset.z],

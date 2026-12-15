@@ -153,6 +153,7 @@ function runFind() {
   out.innerHTML = `<h4>Curbs legal for your whole stay</h4><p class="where" style="margin:0 0 6px">Arriving ${escapeHtml(when(arr, new Date()))}, staying ${mins >= 60 ? mins / 60 + ' h' : mins + ' min'}, near ${escapeHtml(curbTitle(place.s, place.side).replace(/, \w+ side$/, ''))}.</p>
   ${top.length ? `<ul class="sched res">${top.map((result, i) => `<li data-r="${i}"><i style="background:${result.cost ? 'var(--amb)' : 'var(--grn)'}"></i><span class="t">${escapeHtml(walkText(result.w))}<small>${result.cost ? escapeHtml(money(result.cost)) : 'Free'}</small></span><span>${escapeHtml(curbTitle(result.s, result.side))}${result.z ? '<small class="where"> · exact curb</small>' : ''}</span></li>`).join('')}</ul>` : infoBox('No curb in city data stays legal for that whole stay', 'Try a shorter stay or a different time, or use a garage below.')}
   ${unknown || permit ? `<p class="where" style="margin-top:8px">${unknown ? `${unknown} nearby block sides have no published signs and might also work; check them in person. ` : ''}${permit ? `${permit} are permit blocks with visitor limits that aren’t in the data.` : ''}</p>` : ''}
+  ${partnerInFind(place)}
   <h4>Garages and lots nearby</h4>${gar.length ? `<ul class="sched res">${gar.map((option, i) => `<li data-g="${i}"><i style="background:#15181c"></i><span class="t">${escapeHtml(walkText(option.w))}<small>${option.p != null ? '$' + option.p + ' posted' : 'see rates'}</small></span><span>${escapeHtml(option.x[0])}<small class="where"> · ${escapeHtml(option.x[1])}</small></span></li>`).join('')}</ul>` : '<p class="where">No public garage or lot in our data within about 20 minutes’ walk.</p>'}
   <div class="acts">${CITY.book.map(([name, url]) => `<a href="${url}" target="_blank" rel="noopener">Book on ${name} ↗</a>`).join('')}</div>
   <p class="fine">Costs use the city’s meter rates for each 15 minutes you’d be paying. Private garages aren’t in public data; the booking sites list many of them.</p>`;
@@ -167,6 +168,7 @@ function runFind() {
       renderCurb();
       appState.map.flyTo({ center: [result.lng, result.lat], zoom: 17.3 });
     };
+  wirePartnerRows(out, viewFind);
   for (const row of out.querySelectorAll('[data-g]'))
     row.onclick = () => {
       const option = gar[+row.dataset.g];
