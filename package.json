@@ -1,0 +1,23 @@
+{
+  "name": "parking-check",
+  "private": true,
+  "description": "Tap a curb and find out if you can park there, until when, and how much it costs.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node tests/engine.test.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "pwa": "python3 build/make_pwa.py ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3"
+  }
+}

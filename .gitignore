@@ -2,3 +2,8 @@ raw/
 __pycache__/
 *.pyc
 .DS_Store
+node_modules/
+.env
+.env.*
+*.log
+.venv/

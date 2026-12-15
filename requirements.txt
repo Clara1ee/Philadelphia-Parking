@@ -1,0 +1,4 @@
+# Python tools for build/ (the data pipelines and the web app step). Python 3.11+.
+pyproj==3.8.0     # build/phl.py: reprojects city GIS layers to longitude/latitude
+pillow==13.0.0    # build/make_pwa.py: draws the app icons
+black==26.12.0    # formatter (settings in pyproject.toml)
