@@ -16,7 +16,20 @@ const KIND_SYMBOL = {
   p: '<svg viewBox="0 0 40 40"><text x="20" y="31" text-anchor="middle" font-size="30" font-weight="800" fill="currentColor">P</text></svg>',
 };
 const HAS_CLAUDE = !!(window.claude && window.claude.use);
-const mapsLink = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=${(+lat).toFixed(5)},${(+lng).toFixed(5)}`;
+
+/* Turn-by-turn directions are handed to the driver's own maps app through each app's public link format,
+   so there are no API keys and nothing is sent to them until the driver taps. */
+const DIRECTIONS_APPS = [
+  ['Google Maps', at => `https://www.google.com/maps/dir/?api=1&destination=${at}`],
+  ['Apple Maps', at => `https://maps.apple.com/?daddr=${at}&dirflg=d`],
+  ['Waze', at => `https://www.waze.com/ul?ll=${at}&navigate=yes`],
+];
+/** "Directions in" with one button per maps app, all going to this exact point. */
+function directionsRow(lat, lng) {
+  const at = `${(+lat).toFixed(5)},${(+lng).toFixed(5)}`;
+  const links = DIRECTIONS_APPS.map(([name, url]) => `<a href="${url(at)}" target="_blank" rel="noopener">${name}</a>`).join('');
+  return `<div class="dirs"><span>Directions in</span><div>${links}</div></div>`;
+}
 
 function openSheet(size) {
   const sheet = $('sheet');
@@ -283,6 +296,7 @@ function renderCurb() {
   <div class="zone">${capitalize(COMPASS_NAMES[curb.cmp])} side${par ? `, ${par} numbers` : ''}${note ? ' · ' + note : ''}${curb.zone ? ' · sign-level data' : ''}</div>
   <div class="big v ${now.kind === 'c' ? 'u' : now.kind}"><span class="sym" aria-hidden="true">${KIND_SYMBOL[now.kind] || (now.kind === 'c' ? KIND_SYMBOL.u : KIND_SYMBOL.p)}</span><span><b>${escapeHtml(big)}</b><small>${escapeHtml(sub)}</small></span></div>
   <div class="acts"><button type="button" class="pri" id="park">${icon('car')}I parked here</button>${HAS_CLAUDE ? `<button type="button" id="scanb">${icon('scan')}Scan the sign</button>` : ''}${metered ? `<a href="${CITY.pay.url}" target="_blank" rel="noopener">Pay with ${CITY.pay.name} ↗</a>` : ''}</div>
+  ${directionsRow(curb.lat, curb.lng)}
   ${warnings(segment).join('')}
   ${partnerNearCurb(curb, now.kind)}
   <h4>When can I park here?</h4>
@@ -295,7 +309,7 @@ function renderCurb() {
   <div class="box"><b>Always illegal, sign or no sign</b>${CITY.law.text} <span class="src">${CITY.law.src}</span></div>
   <div class="box"><b>Not in public data for this spot</b>${escapeHtml(capitalize(CITY.unknown(curb).join(', ')))}. If a sign says something different, the sign wins.</div>
   <div id="xtra"></div><div id="repbox"></div>
-  <div class="btns">${HAS_CLAUDE ? '<button type="button" id="repb">Report a problem</button>' : ''}<button type="button" id="cp">Copy summary</button><a href="${mapsLink(curb.lat, curb.lng)}" target="_blank" rel="noopener">Open in Maps</a></div>`;
+  <div class="btns">${HAS_CLAUDE ? '<button type="button" id="repb">Report a problem</button>' : ''}<button type="button" id="cp">Copy summary</button></div>`;
   wirePartnerRows($('panel'), renderCurb);
   for (const row of $('panel').querySelectorAll('[data-z]'))
     row.onclick = () => {
@@ -330,8 +344,9 @@ function showGarage(garage) {
   $('panel').innerHTML = `<button class="close" id="x" type="button" aria-label="Close">×</button>
   <div class="where">${escapeHtml(CITY.garages[garage[6]] || 'Parking')}</div><div class="addr">${escapeHtml(garage[0])}</div><div class="zone">${escapeHtml(garage[1])}${garage[3] ? ' · ' + escapeHtml(garage[3]) : ''}</div>
   ${garage[4].length ? `<h4>Posted rates</h4><table class="rt">${garage[4].map(row => `<tr><td>${escapeHtml(row[0])}${row[2] ? `<small>${escapeHtml(row[2])}</small>` : ''}</td><td>${escapeHtml(row[1])}</td></tr>`).join('')}</table>` : '<div class="box"><b>Rates aren’t listed here</b>This lot is listed without prices. Its own page may show them.</div>'}
+  ${directionsRow(garage[2][1], garage[2][0])}
   <p class="fine">${escapeHtml(CITY.garages.note)}</p>
-  <div class="btns"><a href="${escapeHtml(garage[5])}" target="_blank" rel="noopener">${escapeHtml(CITY.garages.link)}</a><a href="${mapsLink(garage[2][1], garage[2][0])}" target="_blank" rel="noopener">Directions</a></div>`;
+  <div class="btns"><a href="${escapeHtml(garage[5])}" target="_blank" rel="noopener">${escapeHtml(CITY.garages.link)}</a></div>`;
   closeButton();
   $('sheet').scrollTop = 0;
 }

@@ -797,6 +797,39 @@ table.rt small {
 .acts > *:disabled {
   opacity: 0.55;
 }
+/* Directions in Google Maps / Apple Maps / Waze */
+.dirs {
+  margin: 12px 0 0;
+}
+.dirs > span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 700;
+}
+.dirs > div {
+  display: flex;
+  gap: 6px;
+}
+.dirs a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.dirs a:hover {
+  background: var(--soft);
+}
 .ext {
   display: block;
   margin-top: 12px;

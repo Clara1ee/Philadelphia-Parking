@@ -147,7 +147,8 @@ function showPartner(partner) {
   <div class="addr">${escapeHtml(partner.name)}</div>
   <div class="zone">${escapeHtml(partner.hours)} · ${partner.features.map(escapeHtml).join(' · ')}</div>
   <div class="box deal"><b>${escapeHtml(partner.deal.title)}</b>${escapeHtml(partner.deal.detail)} Code <code>${escapeHtml(partner.deal.code)}</code></div>
-  <div class="acts"><button type="button" class="pri" id="reserve">Reserve a space</button><a href="${mapsLink(partner.at[1], partner.at[0])}" target="_blank" rel="noopener">Directions</a></div>
+  <div class="acts"><button type="button" class="pri" id="reserve">Reserve a space</button></div>
+  ${directionsRow(partner.at[1], partner.at[0])}
   <h4>Rates</h4><table class="rt">${partner.rates.map(row => `<tr><td>${escapeHtml(row[0])}${row[2] ? `<small>${escapeHtml(row[2])}</small>` : ''}</td><td>${escapeHtml(row[1])}</td></tr>`).join('')}</table>
   <p class="fine">${escapeHtml(PARTNER_FINE_PRINT)}</p>`;
   $('reserve').onclick = () =>
