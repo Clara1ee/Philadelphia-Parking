@@ -3,10 +3,11 @@
 Every city writes the same four files to data/<city>/ (see build/README.md):
 geo.json, rules.json, zones.json, details.json.
 """
+
 import json, math, os
 
-K = math.cos(math.radians(40)) * 111320   # metres per degree of longitude (matches js/engine.js)
-M = 111320                                # metres per degree of latitude
+K = math.cos(math.radians(40)) * 111320  # metres per degree of longitude (matches js/engine.js)
+M = 111320  # metres per degree of latitude
 
 
 def dump(obj, path):
@@ -31,7 +32,7 @@ def simplify(pts, tol=1.0):
             i, dm = k, d
     if dm <= tol:
         return [pts[0], pts[-1]]
-    return simplify(pts[:i + 1], tol)[:-1] + simplify(pts[i:], tol)
+    return simplify(pts[: i + 1], tol)[:-1] + simplify(pts[i:], tol)
 
 
 def encode(pts):
@@ -112,7 +113,7 @@ def subline(c, t0, t1, offset=0.0, side='L'):
         L = math.hypot(dx, dy) or 1e-9
         a, b = max(t0, run), min(t1, run + L)
         if a < b or (a == b and not out):
-            nx, ny = ((-dy, dx) if side == 'L' else (dy, -dx))
+            nx, ny = (-dy, dx) if side == 'L' else (dy, -dx)
             ox, oy = nx / L * offset / K, ny / L * offset / M
             for t in ((a, b) if not out else (b,)):
                 f = (t - run) / L

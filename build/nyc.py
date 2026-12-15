@@ -7,6 +7,7 @@ How a curb gets its rules: each sign is placed on its street segment and side fr
 coordinates. NYC sign arrows say which way a rule runs from the pole, so the curb between two
 poles carries the rules pointing forward from the first pole and backward from the next.
 """
+
 import os, json, math, re, sys, collections
 from pyproj import Transformer
 from common import K, M, dump, simplify, encode, compass, seg_compass, SegIndex, length, subline, ALL
@@ -16,9 +17,26 @@ RAW = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'raw', 'nyc')
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'data', 'nyc')
 
 # ---------- street names ----------
-WORDS = {'STREET': 'ST', 'AVENUE': 'AVE', 'PLACE': 'PL', 'BOULEVARD': 'BLVD', 'DRIVE': 'DR', 'ROAD': 'RD',
-         'SQUARE': 'SQ', 'LANE': 'LN', 'TERRACE': 'TER', 'PLAZA': 'PLZ', 'PARKWAY': 'PKWY', 'WEST': 'W',
-         'EAST': 'E', 'NORTH': 'N', 'SOUTH': 'S', 'SAINT': 'ST', 'FREDERICK': 'FREDERICK', 'HIGHWAY': 'HWY'}
+WORDS = {
+    'STREET': 'ST',
+    'AVENUE': 'AVE',
+    'PLACE': 'PL',
+    'BOULEVARD': 'BLVD',
+    'DRIVE': 'DR',
+    'ROAD': 'RD',
+    'SQUARE': 'SQ',
+    'LANE': 'LN',
+    'TERRACE': 'TER',
+    'PLAZA': 'PLZ',
+    'PARKWAY': 'PKWY',
+    'WEST': 'W',
+    'EAST': 'E',
+    'NORTH': 'N',
+    'SOUTH': 'S',
+    'SAINT': 'ST',
+    'FREDERICK': 'FREDERICK',
+    'HIGHWAY': 'HWY',
+}
 
 
 def norm(s):
@@ -28,13 +46,17 @@ def norm(s):
 
 
 # ---------- sign text -> rules ----------
-SKIP = re.compile(r'PANEL|LOCATOR|INFORMATION|DELINEATOR|IDLING|REAL TIME|DAY - DAY|METERS ARE NOT|NOT AVAILABLE|'
-                  r'ANGLE PARKING|DEG PARKING|OPEN STREETS|ROUTE|DESTINATION|ARROW ONLY|^\s*$')
+SKIP = re.compile(
+    r'PANEL|LOCATOR|INFORMATION|DELINEATOR|IDLING|REAL TIME|DAY - DAY|METERS ARE NOT|NOT AVAILABLE|'
+    r'ANGLE PARKING|DEG PARKING|OPEN STREETS|ROUTE|DESTINATION|ARROW ONLY|^\s*$'
+)
 DAYN = {'SUN': 0, 'MON': 1, 'TUE': 2, 'WED': 3, 'THU': 4, 'FRI': 5, 'SAT': 6}
 DAYRE = r'(SUNDAY|MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUN|MON|TUES?|WED|THURS?|FRI|SAT)'
 TIME = r'(?:(\d{1,2})(?::(\d\d))?\s*(AM|PM)|MIDNIGHT|NOON)'
-TOK = re.compile(rf'(?P<range>{DAYRE}\s*(?:-|THRU|TO)\s*{DAYRE})|(?P<day>{DAYRE})|(?P<except>EXCEPT\s+SUNDAY)|'
-                 rf'(?P<all>ALL DAYS|ANYTIME|7 DAYS)|(?P<school>SCHOOL DAYS)|(?P<t>{TIME}\s*-\s*{TIME})')
+TOK = re.compile(
+    rf'(?P<range>{DAYRE}\s*(?:-|THRU|TO)\s*{DAYRE})|(?P<day>{DAYRE})|(?P<except>EXCEPT\s+SUNDAY)|'
+    rf'(?P<all>ALL DAYS|ANYTIME|7 DAYS)|(?P<school>SCHOOL DAYS)|(?P<t>{TIME}\s*-\s*{TIME})'
+)
 
 
 def dnum(s):
@@ -67,7 +89,8 @@ def parse_spans(txt):
             d, i = 0, dnum(a)
             while True:
                 d |= 1 << i
-                if i == dnum(b): break
+                if i == dnum(b):
+                    break
                 i = (i + 1) % 7
         elif m.group('day'):
             d = 1 << dnum(m.group('day'))
@@ -77,10 +100,13 @@ def parse_spans(txt):
             d = ALL
         else:
             d, school = 0b0111110, True
-        if times and days is None:      # days written after their times
-            flush(spans, times, d); days, last = None, 'd'; continue
-        if times:                        # a new group starts
-            flush(spans, times, days); days = d
+        if times and days is None:  # days written after their times
+            flush(spans, times, d)
+            days, last = None, 'd'
+            continue
+        if times:  # a new group starts
+            flush(spans, times, days)
+            days = d
         else:
             days = (days | d) if (last == 'd' and days is not None) else d
         last = 'd'
@@ -174,30 +200,41 @@ for f in cl:
         continue
     nm = p.get('full_street_name') or p.get('stname_label') or ''
     if nm not in nidx:
-        nidx[nm] = len(names); names.append(nm)
+        nidx[nm] = len(names)
+        names.append(nm)
     num = lambda k: int(re.sub(r'\D', '', p.get(k) or '') or 0)
-    segs.append({'co': co, 'n': nidx[nm], 'norm': norm(nm), 'cls': NOPARK_RW.get(p.get('rw_type'), 0),
-                 'addr': [num('l_low_hn'), num('l_high_hn'), num('r_low_hn'), num('r_high_hn')]})
+    segs.append(
+        {
+            'co': co,
+            'n': nidx[nm],
+            'norm': norm(nm),
+            'cls': NOPARK_RW.get(p.get('rw_type'), 0),
+            'addr': [num('l_low_hn'), num('l_high_hn'), num('r_low_hn'), num('r_high_hn')],
+        }
+    )
 print('segments', len(segs))
 IX = SegIndex([s['co'] for s in segs])
 
 tr = Transformer.from_crs('EPSG:2263', 'EPSG:4326', always_xy=True)
 signs = json.load(open(f'{RAW}/signs.json'))
-placed = collections.defaultdict(list)   # (seg, side) -> [(t, arrowMode, arrowDir, ruleIdx...)]
+placed = collections.defaultdict(list)  # (seg, side) -> [(t, arrowMode, arrowDir, ruleIdx...)]
 stats = collections.Counter()
 POL, polkey = [], {}
 for sg in signs:
     txt = (sg.get('sign_description') or '').upper()
     c = classify(txt)
     if not c:
-        stats['not a parking rule'] += 1; continue
+        stats['not a parking rule'] += 1
+        continue
     if not sg.get('sign_x_coord'):
-        stats['no coordinates'] += 1; continue
+        stats['no coordinates'] += 1
+        continue
     lng, lat = tr.transform(float(sg['sign_x_coord']), float(sg['sign_y_coord']))
     want = norm(sg.get('on_street'))
     hit = IX.nearest(lng, lat, 30, ok=lambda si: segs[si]['norm'] == want) or IX.nearest(lng, lat, 12)
     if not hit:
-        stats['no street nearby'] += 1; continue
+        stats['no street nearby'] += 1
+        continue
     d, si, side, t = hit
     s = segs[si]
     # trust the sign's recorded side of street when geometry is ambiguous
@@ -208,7 +245,8 @@ for sg in signs:
     pri, rule = c
     key = json.dumps([pri, spans, rule])
     if key not in polkey:
-        polkey[key] = len(POL); POL.append([pri, spans, [rule]] + ([1] if school else []))
+        polkey[key] = len(POL)
+        POL.append([pri, spans, [rule]] + ([1] if school else []))
     mode = arrows(txt)
     fwd = True
     if mode == 'one':
@@ -241,7 +279,7 @@ for (si, side), lst in placed.items():
         if t1 - t0 < 1:
             continue
         pols = set()
-        if k > 0:      # pole behind this stretch: rules pointing forward
+        if k > 0:  # pole behind this stretch: rules pointing forward
             pols |= {pi for mode, fwd, pi in poles[k - 1][1] if mode == 'both' or fwd}
         if k < len(poles):  # pole ahead: rules pointing backward
             pols |= {pi for mode, fwd, pi in poles[k][1] if mode == 'both' or not fwd}
@@ -265,7 +303,8 @@ def band_spans(txt):
         mask, i = 0, a
         while True:
             mask |= 1 << i
-            if i == b: break
+            if i == b:
+                break
             i = (i + 1) % 7
         st, en = tmin(m.group(3), m.group(4), m.group(5), None), tmin(m.group(6), m.group(7), m.group(8), None)
         out.append([mask, st, en or 1440])
@@ -277,14 +316,16 @@ fstat = collections.Counter()
 for f in faces:
     p = f['properties']
     if p.get('vehicle_ty', '').startswith('Commercial Only') or p.get('all_vehicl') in (None, 'N/A'):
-        fstat['commercial only'] += 1; continue
+        fstat['commercial only'] += 1
+        continue
     g = f['geometry']['coordinates']
     line = max(g, key=len) if f['geometry']['type'] == 'MultiLineString' else g
     mid = line[len(line) // 2]
     want = norm(p.get('on_street'))
     hit = IX.nearest(mid[0], mid[1], 25, ok=lambda si: segs[si]['norm'] == want)
     if not hit:
-        fstat['unmatched'] += 1; continue
+        fstat['unmatched'] += 1
+        continue
     _, si, side, _ = hit
     cmp = seg_compass(segs[si]['co'], side)
     lim = int(re.sub(r'\D', '', p['all_vehicl']) or 0) * 60

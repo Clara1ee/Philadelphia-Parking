@@ -7,18 +7,18 @@ don't touch the engine, the map or the UI.
 
 | City | Builder | Inputs (`raw/<city>/`) | Sign-level curbs |
 |---|---|---|---|
-| Philadelphia | `build/phl/run.sh` (5 stages) | City ArcGIS layers, PPA permit blocks and 2015 meter inventory (Carto), SMART-project curb data (Zenodo 20186590), PPA garage pages | Broad–6th, Spring Garden–South |
+| Philadelphia | `build/phl.py` | City ArcGIS layers (centerlines, SweepPHL, snow routes, closure permits, Spruce/Pine curb zones), PPA permit blocks and 2015 meter inventory (Carto), SMART-project curb data (Zenodo 20186590); garages hand-checked in `build/phl_garages.json` | Broad–6th, Spring Garden–South |
 | Manhattan | `build/nyc.py` | NYC Open Data: centerline `inkn-q76z`, parking signs `nfid-uabd`, ParkNYC block faces `e7yp-wx55` | All of Manhattan |
 | Pittsburgh | `build/pgh.py` | WPRDC: street centerlines, metered streets, meter areas, pay stations, RPP areas | None published |
 
 ```sh
 pip install pyproj                 # NYC signs use NY State Plane coordinates
+python3 build/fetch.py phl && python3 build/phl.py
 python3 build/fetch.py nyc && python3 build/nyc.py
 python3 build/fetch.py pgh && python3 build/pgh.py
-build/phl/run.sh --fetch           # Philadelphia; see build/phl/ for each stage
 ```
 
-`raw/` isn't committed. It holds about 60 MB of downloads, and `build/fetch.py`
+`raw/` isn't committed. It holds about 110 MB of downloads, and `build/fetch.py`
 recreates it. `build/common.py` holds the shared helpers: Douglas–Peucker
 simplification in metres, delta encoding, a segment index that snaps points to
 the nearest street and side, and curb offsetting.

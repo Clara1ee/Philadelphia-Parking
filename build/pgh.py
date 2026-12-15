@@ -7,6 +7,7 @@ Pittsburgh publishes no sign-by-sign data, so a curb's answer comes from:
 - the RPP area it sits in (hours and the limit for cars without a permit).
 Everything else is left unknown in the app.
 """
+
 import os, json, re, sys, collections
 from common import K, M, dump, simplify, encode, seg_compass, SegIndex
 
@@ -18,7 +19,8 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'data', 'pgh')
 def inpoly(x, y, ring):
     c, j = False, len(ring) - 1
     for i in range(len(ring)):
-        xi, yi = ring[i][:2]; xj, yj = ring[j][:2]
+        xi, yi = ring[i][:2]
+        xj, yj = ring[j][:2]
         if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
             c = not c
         j = i
@@ -49,7 +51,8 @@ def days_mask(txt):
     mask, i = 0, a
     while True:
         mask |= 1 << i
-        if i == b: break
+        if i == b:
+            break
         i = (i + 1) % 7
     return mask
 
@@ -85,13 +88,21 @@ for f in cl:
         continue
     nm = (p.get('streetname') or '').strip()
     if nm not in nidx:
-        nidx[nm] = len(names); names.append(nm)
+        nidx[nm] = len(names)
+        names.append(nm)
     # No parking on interstates and ramps. cfcc A1x also covers city arterials like Forbes Ave, so it isn't used alone.
     cf = (p.get('cfcc') or '').strip()
     cls = 1 if p.get('route_type') == 'I' or nm.startswith('I-') else 10 if cf.startswith('A6') or nm.endswith(' RAMP') else 0
-    s = {'co': co, 'n': nidx[nm], 'name': norm(nm), 'cls': cls,
-         'addr': [int(p.get('lleft') or 0), int(p.get('hleft') or 0), int(p.get('lrgt') or 0), int(p.get('hrgt') or 0)],
-         'meters': {}, 'perm': 0, 'rush': None}
+    s = {
+        'co': co,
+        'n': nidx[nm],
+        'name': norm(nm),
+        'cls': cls,
+        'addr': [int(p.get('lleft') or 0), int(p.get('hleft') or 0), int(p.get('lrgt') or 0), int(p.get('hrgt') or 0)],
+        'meters': {},
+        'perm': 0,
+        'rush': None,
+    }
     byid[p.get('streetcl_i')] = len(segs)
     segs.append(s)
 print('segments', len(segs))
@@ -126,7 +137,7 @@ def near_terminal(pt, street):
                     continue
                 d = ((t['longitude'] - pt[0]) * K) ** 2 + ((t['latitude'] - pt[1]) * M) ** 2
                 same = street.split(' ')[0] in norm(t.get('location'))
-                if d < 150 ** 2 and same and (best is None or d < best[0]):
+                if d < 150**2 and same and (best is None or d < best[0]):
                     best = (d, t)
     return best[1] if best else None
 
@@ -141,7 +152,8 @@ stat = collections.Counter()
 for f in ms:
     si = byid.get(f['properties'].get('STREETCL_I'))
     if si is None:
-        stat['metered street not in centerline'] += 1; continue
+        stat['metered street not in centerline'] += 1
+        continue
     s = segs[si]
     mid = s['co'][len(s['co']) // 2]
     a = area_of(mid)
@@ -198,8 +210,13 @@ for s in segs:
                 spans.setdefault(tr, 0)
                 spans[tr] |= 1 << i
         grace = limit_min(p.get('grace_period'))
-        s['perm'] = [p.get('code'), 'B', [[m, a0, b0, 0] for (a0, b0), m in spans.items()], grace,
-                     (p.get('neighborho') or '').strip().title()]
+        s['perm'] = [
+            p.get('code'),
+            'B',
+            [[m, a0, b0, 0] for (a0, b0), m in spans.items()],
+            grace,
+            (p.get('neighborho') or '').strip().title(),
+        ]
         pstat['in permit area'] += 1
         break
 print(dict(pstat))
@@ -212,12 +229,29 @@ for t in terms:
     key = norm(t.get('location'))
     if key in lots:
         continue
-    hours = ' / '.join(x for x in [f"{t.get('date1', '').strip()} {t.get('time1', '').strip(' ~')}".strip(),
-                                    f"{t.get('date2', '').strip()} {t.get('time2', '').strip(' ~')}".strip()] if x)
+    hours = ' / '.join(
+        x
+        for x in [
+            f"{t.get('date1', '').strip()} {t.get('time1', '').strip(' ~')}".strip(),
+            f"{t.get('date2', '').strip()} {t.get('time2', '').strip(' ~')}".strip(),
+        ]
+        if x
+    )
     rate = (t.get('rate') or '').strip()
-    rows = [['Per hour', rate.replace(' Per Hour', ''), f"Max {t['maxhours'].strip()}" if (t.get('maxhours') or '').strip() else '']] if rate else []
-    lots[key] = [t['location'].title().replace(' Lot', ' lot'), t.get('node_1') or '', [t['longitude'], t['latitude']],
-                 hours, rows, 'https://www.pittsburghparking.com/', 'l']
+    rows = (
+        [['Per hour', rate.replace(' Per Hour', ''), f"Max {t['maxhours'].strip()}" if (t.get('maxhours') or '').strip() else '']]
+        if rate
+        else []
+    )
+    lots[key] = [
+        t['location'].title().replace(' Lot', ' lot'),
+        t.get('node_1') or '',
+        [t['longitude'], t['latitude']],
+        hours,
+        rows,
+        'https://www.pittsburghparking.com/',
+        'l',
+    ]
 print('lots', len(lots))
 
 # ---------- zones: rush-hour no-parking on metered blocks ----------
