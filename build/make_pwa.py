@@ -84,23 +84,33 @@ title = re.search(r"<title>(.*?)</title>", (APP / "index.html").read_text()).gro
 (APP / ".nojekyll").write_text("")
 
 # ---------- index.html ----------
-HEAD = """<!-- pwa:head -->
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Parking">
-<!-- /pwa:head -->"""
-FOOT = """<!-- pwa:sw --><script>if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}) });</script><!-- /pwa:sw -->"""
+# Written in Prettier's style so `npm run format:check` passes without a reformat.
+HEAD = """    <!-- pwa:head -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Parking" />
+    <!-- /pwa:head -->
+"""
+FOOT = """    <!-- pwa:sw -->
+    <script>
+      if ('serviceWorker' in navigator)
+        addEventListener('load', function () {
+          navigator.serviceWorker.register('sw.js').catch(function () {});
+        });
+    </script>
+    <!-- /pwa:sw -->
+"""
 html = (APP / "index.html").read_text()
-html = re.sub(r"<!-- pwa:head -->.*?<!-- /pwa:head -->\n?", "", html, flags=re.S)
-html = re.sub(r"<!-- pwa:sw -->.*?<!-- /pwa:sw -->\n?", "", html, flags=re.S)
+html = re.sub(r"[ \t]*<!-- pwa:head -->.*?<!-- /pwa:head -->\n?", "", html, flags=re.S)
+html = re.sub(r"[ \t]*<!-- pwa:sw -->.*?<!-- /pwa:sw -->\n?", "", html, flags=re.S)
 anchor = re.search(r'<meta name="theme-color"[^>]*>\n', html)
-assert anchor and html.count("</body>") == 1, "index.html needs a theme-color meta and one </body>"
-html = html[: anchor.end()] + HEAD + "\n" + html[anchor.end() :]
-html = html.replace("</body>", FOOT + "\n</body>")
+body_end = re.search(r"^[ \t]*</body>", html, flags=re.M)
+assert anchor and body_end and html.count("</body>") == 1, "index.html needs a theme-color meta and one </body>"
+html = html[: anchor.end()] + HEAD + html[anchor.end() : body_end.start()] + FOOT + html[body_end.start() :]
 (APP / "index.html").write_text(html)
 
 
