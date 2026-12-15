@@ -2,52 +2,127 @@
 /* Header and sheet controls: time menu, address search, location, city switcher, sheet dragging. */
 
 /* ---------- time ---------- */
+const DAYS_AHEAD = 30,
+  MINUTE_STEP = 5,
+  ROW_HEIGHT = 40; // must match .wheel li height in css/app.css
+
+/** Calendar day `offset` days from today in the city, as a clock (noon avoids DST edges). */
+function dayFromToday(offset) {
+  const today = cityClock(new Date());
+  return cityClock(new Date(fromLocal(today.y, today.mo, today.d, 12, 0).getTime() + offset * 864e5));
+}
+function dayLabel(offset, clock) {
+  if (offset === 0) return 'Today';
+  if (offset === 1) return 'Tomorrow';
+  return `${DAY_NAMES[clock.wd]}, ${MONTH_NAMES[clock.mo - 1]} ${clock.d}`;
+}
+
 function setTime(date, isLive) {
   appState.T = date;
   appState.live = isLive;
-  const clock = cityClock(date);
-  $('tbtn').textContent = isLive ? 'Now' : `${DAY_NAMES[clock.wd]} ${clock.mo}/${clock.d}, ${clockText(clock.h, clock.mi)}`;
+  const clock = cityClock(date),
+    offset = daysBetween(dayFromToday(0), clock);
+  const day = offset >= 0 && offset < 7 ? (offset < 2 ? dayLabel(offset) : DAY_NAMES[clock.wd]) : `${clock.mo}/${clock.d}`;
+  $('tbtn').textContent = isLive ? 'Now' : `${day} ${clockText(clock.h, clock.mi)}`;
   $('tbtn').classList.toggle('on', !isLive);
-  $('dt').value = `${clock.ymd}T${String(clock.h).padStart(2, '0')}:${String(clock.mi).padStart(2, '0')}`;
   if (appState.styled) {
     restyle();
     if (appState.sel) renderCurb();
   }
 }
-function presets() {
-  const today = cityClock(new Date()),
-    noon = fromLocal(today.y, today.mo, today.d, 12, 0).getTime(),
-    tomorrow = cityClock(new Date(noon + 864e5));
-  const sat = cityClock(new Date(noon + ((6 - today.wd + 7) % 7 || 7) * 864e5));
-  return [
-    ['Now', () => setTime(new Date(), true)],
-    ['Tonight 8 PM', () => setTime(fromLocal(today.y, today.mo, today.d, 20, 0), false)],
-    ['Tomorrow 8 AM', () => setTime(fromLocal(tomorrow.y, tomorrow.mo, tomorrow.d, 8, 0), false)],
-    ['Saturday noon', () => setTime(fromLocal(sat.y, sat.mo, sat.d, 12, 0), false)],
-    ...CITY.presets.map(([label, at]) => [label, () => setTime(at(), false)]),
-  ];
+const daysBetween = (from, to) => Math.round((Date.UTC(to.y, to.mo - 1, to.d) - Date.UTC(from.y, from.mo - 1, from.d)) / 864e5);
+
+/**
+ * A scroll wheel like the iOS and Google Maps time pickers: a list that snaps to a row,
+ * with the row in the middle band being the value. Arrow keys work too.
+ */
+function wheel(label, items) {
+  const list = document.createElement('ul');
+  list.className = 'wheel';
+  list.tabIndex = 0;
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', label);
+  list.innerHTML = items.map(text => `<li role="option">${escapeHtml(text)}</li>`).join('');
+  const control = {
+    el: list,
+    get index() {
+      return Math.max(0, Math.min(items.length - 1, Math.round(list.scrollTop / ROW_HEIGHT)));
+    },
+    set index(i) {
+      list.scrollTop = i * ROW_HEIGHT;
+      mark();
+    },
+  };
+  const mark = () => {
+    const selected = control.index;
+    list.querySelectorAll('li').forEach((row, i) => row.setAttribute('aria-selected', i === selected));
+  };
+  let settle;
+  list.addEventListener('scroll', () => {
+    clearTimeout(settle);
+    settle = setTimeout(mark, 80);
+  });
+  list.addEventListener('click', event => {
+    const row = event.target.closest('li');
+    if (row) list.scrollTo({ top: [...list.children].indexOf(row) * ROW_HEIGHT, behavior: 'smooth' });
+  });
+  list.addEventListener('keydown', event => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    control.index = control.index + step;
+  });
+  return control;
+}
+
+const timeWheels = {
+  day: wheel(
+    'Day',
+    Array.from({ length: DAYS_AHEAD }, (_, i) => dayLabel(i, dayFromToday(i))),
+  ),
+  hour: wheel(
+    'Hour',
+    Array.from({ length: 12 }, (_, i) => String(i + 1)),
+  ),
+  minute: wheel(
+    'Minute',
+    Array.from({ length: 60 / MINUTE_STEP }, (_, i) => String(i * MINUTE_STEP).padStart(2, '0')),
+  ),
+  meridiem: wheel('AM or PM', ['AM', 'PM']),
+};
+$('wheels').append(...Object.values(timeWheels).map(control => control.el));
+
+function openPop() {
+  $('pop').hidden = $('scrim').hidden = false;
+  $('tbtn').setAttribute('aria-expanded', 'true');
+  // Day names are relative ("Today"), so refresh them in case the date has turned over.
+  timeWheels.day.el.querySelectorAll('li').forEach((row, i) => (row.textContent = dayLabel(i, dayFromToday(i))));
+  const clock = cityClock(appState.T),
+    offset = daysBetween(dayFromToday(0), clock);
+  timeWheels.day.index = Math.max(0, Math.min(DAYS_AHEAD - 1, offset));
+  timeWheels.hour.index = (clock.h % 12 || 12) - 1;
+  timeWheels.minute.index = Math.round(clock.mi / MINUTE_STEP) % (60 / MINUTE_STEP);
+  timeWheels.meridiem.index = clock.h < 12 ? 0 : 1;
+  timeWheels.day.el.focus({ preventScroll: true });
 }
 function closePop() {
-  $('pop').style.display = 'none';
+  $('pop').hidden = $('scrim').hidden = true;
   $('tbtn').setAttribute('aria-expanded', 'false');
 }
-$('tbtn').onclick = () => {
-  const open = $('pop').style.display !== 'block';
-  $('pop').style.display = open ? 'block' : 'none';
-  $('tbtn').setAttribute('aria-expanded', open);
-};
-$('pre').innerHTML = presets()
-  .map(([label], i) => `<button type="button" data-i="${i}">${escapeHtml(label)}</button>`)
-  .join('');
-$('pre').addEventListener('click', event => {
-  const button = event.target.closest('button');
-  if (!button) return;
-  presets()[+button.dataset.i][1]();
+$('tbtn').onclick = () => ($('pop').hidden ? openPop() : closePop());
+$('scrim').onclick = closePop;
+$('tnow').onclick = () => {
+  setTime(new Date(), true);
   closePop();
-});
-$('dt').addEventListener('change', event => {
-  const match = /(\d+)-(\d+)-(\d+)T(\d+):(\d+)/.exec(event.target.value);
-  if (match) setTime(fromLocal(+match[1], +match[2], +match[3], +match[4], +match[5]), false);
+};
+$('tdone').onclick = () => {
+  const day = dayFromToday(timeWheels.day.index),
+    hour = ((timeWheels.hour.index + 1) % 12) + timeWheels.meridiem.index * 12;
+  setTime(fromLocal(day.y, day.mo, day.d, hour, timeWheels.minute.index * MINUTE_STEP), false);
+  closePop();
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !$('pop').hidden) closePop();
 });
 $('snowrow').hidden = !CITY.snow;
 $('snow').checked = appState.snowOn;

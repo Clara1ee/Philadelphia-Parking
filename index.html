@@ -88,17 +88,17 @@
           <div><b>Loading streets…</b></div>
         </div>
         <div class="toast" id="toast" role="status"></div>
-        <div class="pop" id="pop">
-          <h3>Check parking for</h3>
-          <input type="datetime-local" id="dt" aria-label="Date and time" />
-          <div class="chips" id="pre"></div>
+        <div class="scrim" id="scrim" hidden></div>
+        <div class="pop" id="pop" role="dialog" aria-labelledby="pop-title" hidden>
+          <div class="pop-head">
+            <h3 id="pop-title">Check parking for</h3>
+            <button type="button" class="pop-now" id="tnow">Now</button>
+          </div>
+          <div class="wheels" id="wheels"></div>
           <label class="sw" id="snowrow"
-            ><input type="checkbox" id="snow" /><span
-              ><b>Snow emergency declared</b><br /><span class="where"
-                >Turn on when the city announces one. Snow routes then turn red.</span
-              ></span
-            ></label
+            ><input type="checkbox" id="snow" /><span><b>Snow emergency declared</b></span></label
           >
+          <button type="button" class="pri pop-done" id="tdone">Done</button>
         </div>
         <button id="carbar" type="button" hidden></button>
         <div class="legend" id="legend"></div>

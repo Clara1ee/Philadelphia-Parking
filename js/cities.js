@@ -239,7 +239,6 @@ const CITIES = {
       [segs.filter(segment => segment.clean).length.toLocaleString(), 'cleaning-route blocks'],
       [data.garages.filter(garage => garage[6] === 'g').length, 'PPA garages with rates'],
     ],
-    presets: [['Summer weekday, 2026 season', () => fromLocal(2026, 7, 15, 10, 30)]],
     // payment, booking, the law, garages
     pay: {
       name: 'meterUP',
@@ -352,7 +351,6 @@ const CITIES = {
       [segs.filter(segment => segment.meters).length.toLocaleString(), 'blocks with meter rates'],
       ['2026–27', 'street-cleaning holidays'],
     ],
-    presets: [],
     pay: {
       name: 'ParkNYC',
       url: 'https://www.parknyc.com/',
@@ -439,7 +437,6 @@ const CITIES = {
       [data.garages.length, 'Parking Authority garages and lots'],
       ['25', 'meter areas with rates'],
     ],
-    presets: [],
     pay: {
       name: 'ParkMobile',
       url: 'https://parkmobile.io/',

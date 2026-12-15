@@ -9,7 +9,6 @@ $('logo').onclick = () => {
   setSelection(null);
   intro(true);
 };
-$('dt').setAttribute('aria-label', `Date and time in ${CITY.name}`);
 legend();
 
 /* header tools */
