@@ -44,7 +44,8 @@ js/
   app.js            boot order
 lib/                MapLibre GL 4.7.1 (bundled; no map tiles needed)
 data/<city>/        geo.json · rules.json · zones.json · details.json
-build/              open data → data/<city>/ (see build/README.md)
+build/              open data → data/<city>/: fetch.py, phl.py, nyc.py, pgh.py (see build/README.md)
+tests/              rules-engine tests on the real city data
 ```
 
 **One engine, many cities.** The engine, map and UI never name a city. Each
@@ -65,10 +66,26 @@ runs from GitHub Pages, any static host, or as a Claude artifact. The scripts
 are classic `<script>` tags that share one global scope, loaded in dependency
 order. There is no bundler and no build step for the front end.
 
+**Readable on purpose.** Street segments are objects with named fields
+(`s.meters`, `s.permit`, `s.clean`), and every answer is a `{ kind, text }`
+state. One formatter config (Prettier for JS, Black for Python) keeps the style
+consistent.
+
 ## Run locally
 ```sh
 python3 -m http.server 8000     # then open http://localhost:8000/#nyc  (or #phl, #pgh)
 ```
+
+## Tests
+```sh
+node tests/engine.test.js       # or: node tests/engine.test.js nyc
+```
+The tests load the app's own `js/` files with the real data for each city and
+check the answers a driver would get. They cover meters and their rates, the
+PPA's free holidays, Philadelphia street cleaning in and out of season, snow
+routes, highways, NYC sign schedules, Alternate Side Parking and meter holidays,
+NYC's higher second-hour price, and Pittsburgh's meters and permit-area hours.
+They need nothing but Node.
 
 ## Accuracy
 
