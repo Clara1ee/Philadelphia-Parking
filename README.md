@@ -1,18 +1,25 @@
 # Parking check
 
-**Can I park here, until when, and what does it cost?** Tap any curb, or search
-an address, in Philadelphia, Manhattan or Pittsburgh. You get one plain answer,
-a 36-hour schedule, and the city records behind it.
+Tap a curb and find out if you can park there, until when, and how much it costs. Works in Philadelphia, Manhattan and Pittsburgh.
 
-Live: <https://clara1ee.github.io/philly-parking/>. It installs to an iPhone home screen and works offline.
+**Try it:** https://clara1ee.github.io/Philadelphia-Parking/
 
-## What it does
-- **Curb answer.** A yes or no for the curb you tap, with the time it changes, the price, and the rule that applies now. Every line says where it came from and how much to trust it.
-- **Sign by sign** where the city publishes signs. That covers all of Manhattan (about 52,000 signs placed by pole position and arrow direction) and Center City Philadelphia between Broad and 6th. Elsewhere the answer comes from meter, permit, street-cleaning, snow-route and closure-permit data. Anything not in the data is marked unknown, never guessed.
-- **Time travel.** Check any date and time. The app knows the PPA's nine free holidays, NYC's alternate-side and meter holidays for 2026 and 2027, and Pittsburgh's meter hours.
-- **Find a spot.** Lists curbs that stay legal for your whole visit, ranked by walk time and cost, plus garage prices.
-- **My car.** Gives a move-by time, a countdown and a calendar reminder.
-- **Inside Claude only:** scan a sign photo, snow and event check, driver reports, and spot-finding odds. These hide themselves when the app runs on its own.
+On an iPhone, open the link in Safari, tap Share, then Add to Home Screen. It works like an app after that, even with no signal.
+
+## Why
+
+Parking signs are confusing, and getting a ticket because you misread one is the worst. Cities already publish a lot of the rules as open data (meters, permit zones, street cleaning, snow routes, and in some places every single sign), so this puts it all on one map and gives you a straight answer.
+
+## What you can do
+
+- Tap any curb to get a yes or no, when that changes, the price, and which rule applies. You can see where each answer comes from.
+- Check a different day or time, like tomorrow morning or a holiday. Free holidays and street cleaning days are built in.
+- Use Find a spot to see curbs where you can stay for your whole visit, sorted by walking distance and cost, plus nearby garage prices.
+- Tap I parked here to save where your car is and when you have to move it, with a calendar reminder.
+
+Manhattan and Center City Philly (Broad to 6th) are mapped sign by sign. Everywhere else uses meter, permit, cleaning and snow route data. If something isn't in the data, the app says it doesn't know instead of guessing.
+
+A few extras (reading a photo of a sign, snow and game day alerts, driver reports) only work when the app runs inside Claude, so they're hidden here for now.
 
 ## How it's built
 
@@ -58,8 +65,9 @@ python3 -m http.server 8000     # then open http://localhost:8000/#nyc  (or #phl
 ```
 
 ## Accuracy
-Posted signs always win. Data sources and their dates appear on every answer.
-Data was downloaded and rules were rechecked on December 14, 2026. Known gaps:
-- Philadelphia publishes no sign data outside Center City's SMART-project blocks, and its meter inventory dates from 2015.
-- Pittsburgh's pay-station hours were last edited in 2018, and its data doesn't say which side of the street the meters are on.
-- No city publishes private garage rates.
+
+The posted sign always wins, so double check it. The data was downloaded and the rules were checked on December 14, 2026. Some known gaps:
+
+- Philadelphia doesn't publish sign data outside Center City, and its meter list is from 2015.
+- Pittsburgh's meter hours were last updated in 2018, and the data doesn't say which side of the street the meters are on.
+- Cities don't publish private garage prices, so the ones shown can be out of date.
