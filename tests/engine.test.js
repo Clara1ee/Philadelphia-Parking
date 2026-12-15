@@ -33,7 +33,7 @@ async function loadCity(city) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', file + '.js'), 'utf8'), sandbox, { filename: file + '.js' });
   }
   const app = vm.runInContext(
-    '({ CITY, D, S, segs, zside, PPA_HOLIDAYS, NYC_ASP, NYC_MLH, easter, fromLocal, local, stateAt, runs, curbCtx, cleanDay, cleaningInSeason, NOPARK, allReady })',
+    '({ CITY, cityData, appState, segments, zonesBySide, PPA_HOLIDAYS, NYC_ASP, NYC_MLH, easter, fromLocal, cityClock, stateAt, runs, curbCtx, cleanDay, cleaningInSeason, NOPARK, allReady })',
     sandbox,
   );
   await app.allReady();
@@ -42,8 +42,8 @@ async function loadCity(city) {
 
 /** The curb in front of house `number` on `street`: segment, side and a point on that side. */
 function curbAt(app, street, number) {
-  for (const s of app.segs) {
-    if (app.D.names[s.nameId].replace(/\s+/g, ' ') !== street) continue; // NYC names can hold double spaces
+  for (const s of app.segments) {
+    if (app.cityData.names[s.nameId].replace(/\s+/g, ' ') !== street) continue; // NYC names can hold double spaces
     for (const [side, from, to] of [
       ['L', s.lf, s.lt],
       ['R', s.rf, s.rt],
@@ -59,7 +59,7 @@ function curbAt(app, street, number) {
 
 /** Curb context for one side of a segment; with sign-level data, the longest stretch on that side. */
 function curbOnSide(app, s, side) {
-  const zones = (app.zside.get(s.id + side) || []).map(i => app.D.zones[i]);
+  const zones = (app.zonesBySide.get(s.id + side) || []).map(i => app.cityData.zones[i]);
   const zone = zones.length ? zones.reduce((a, b) => (b.len > a.len ? b : a)) : null;
   const point = (zone ? zone[0] : s.co)[Math.floor((zone ? zone[0] : s.co).length / 2)];
   return app.curbCtx(s, side, zone, point[0], point[1]);
@@ -70,7 +70,7 @@ const at = (app, ctx, ...time) => app.stateAt(ctx, app.fromLocal(...time));
 
 /** First local date in a month that falls on weekday `wd` (0 = Sunday). */
 function firstWeekday(app, y, mo, wd) {
-  for (let d = 1; d <= 7; d++) if (app.local(app.fromLocal(y, mo, d, 12, 0)).wd === wd) return d;
+  for (let d = 1; d <= 7; d++) if (app.cityClock(app.fromLocal(y, mo, d, 12, 0)).wd === wd) return d;
 }
 
 const tests = [];
@@ -105,12 +105,12 @@ test('phl', '1800 Spruce St: permit zone after meter hours, paid during them', a
 });
 
 test('phl', 'street cleaning: no parking in season on the route day, not in winter', app => {
-  const s = app.segs.find(x => x.clean && x.lf && /AM|PM/.test(app.D.times[x.clean[2]]));
+  const s = app.segments.find(x => x.clean && x.lf && /AM|PM/.test(app.cityData.times[x.clean[2]]));
   const curb = curbOnSide(app, s, 'L');
   const day = app.cleanDay(s, 'L');
-  const hour = /(\d+)\s*AM/.test(app.D.times[s.clean[2]])
+  const hour = /(\d+)\s*AM/.test(app.cityData.times[s.clean[2]])
     ? +RegExp.$1
-    : 12 + (+/(\d+)\s*PM/.exec(app.D.times[s.clean[2]])[1] % 12);
+    : 12 + (+/(\d+)\s*PM/.exec(app.cityData.times[s.clean[2]])[1] % 12);
   const july = firstWeekday(app, 2026, 7, day) + 7;
   assert.equal(at(app, curb, 2026, 7, july, hour, 30).text, 'No parking: street cleaning');
   assert.notEqual(at(app, curb, 2026, 12, firstWeekday(app, 2026, 12, day), hour, 30).text, 'No parking: street cleaning');
@@ -119,20 +119,20 @@ test('phl', 'street cleaning: no parking in season on the route day, not in wint
 test('phl', 'snow emergency routes are no parking only when an emergency is on', app => {
   const curb = curbOnSide(
     app,
-    app.segs.find(x => x.snow && !app.NOPARK.has(x.cls)),
+    app.segments.find(x => x.snow && !app.NOPARK.has(x.cls)),
     'L',
   );
-  app.S.snowOn = false;
+  app.appState.snowOn = false;
   assert.notEqual(at(app, curb, 2026, 12, 15, 12, 0).text, 'No parking: snow emergency, towing');
-  app.S.snowOn = true;
+  app.appState.snowOn = true;
   assert.equal(at(app, curb, 2026, 12, 15, 12, 0).text, 'No parking: snow emergency, towing');
-  app.S.snowOn = false;
+  app.appState.snowOn = false;
 });
 
 test('phl', 'highways and ramps are never parking', app => {
   const curb = curbOnSide(
     app,
-    app.segs.find(x => app.NOPARK.has(x.cls)),
+    app.segments.find(x => app.NOPARK.has(x.cls)),
     'R',
   );
   assert.equal(at(app, curb, 2026, 12, 20, 3, 0).kind, 'x');
@@ -153,7 +153,7 @@ test('phl', 'schedule: runs merge equal 15-minute steps and cover the window', a
 /* ------------------------------------------------------------ New York */
 test('nyc', '200 W 57 St: a bus stop, then curbs free at night, no standing at 8 AM, commercial at noon', app => {
   const { s, side } = curbAt(app, 'W 57 ST', 200);
-  const stretches = app.zside.get(s.id + side).map(i => app.D.zones[i]);
+  const stretches = app.zonesBySide.get(s.id + side).map(i => app.cityData.zones[i]);
   const curbs = stretches.map(z => app.curbCtx(s, side, z, ...z[0][0]));
   const answers = curbs.map(c =>
     [12 * 60 + 0, 8 * 60, 22 * 60].map(m => at(app, c, 2026, 12, 15, Math.floor(m / 60), m % 60).text),
@@ -180,30 +180,32 @@ test('nyc', 'calendar: alternate side parking and meter holidays', app => {
 test('nyc', 'street cleaning signs are suspended on ASP holidays', app => {
   // a curb whose only active rule at the test time is a street-cleaning sign
   const isCleaning = P => P[2][0][3] === 'asp';
-  const z = app.D.zones.find(z => z[2] >= 0 && z[1].some(i => isCleaning(app.D.pol[i])));
-  const policy = app.D.pol[z[1].find(i => isCleaning(app.D.pol[i]))];
+  const z = app.cityData.zones.find(z => z[2] >= 0 && z[1].some(i => isCleaning(app.cityData.pol[i])));
+  const policy = app.cityData.pol[z[1].find(i => isCleaning(app.cityData.pol[i]))];
   const [mask, start] = policy[1][0];
   const wd = [1, 2, 3, 4, 5, 6, 0].find(d => (mask >> d) & 1);
-  const curb = app.curbCtx(app.segs[z[2]], z[3], z, ...z[0][0]);
+  const curb = app.curbCtx(app.segments[z[2]], z[3], z, ...z[0][0]);
   const hour = Math.floor(start / 60),
     min = start % 60;
   const normal = at(app, curb, 2026, 12, firstWeekday(app, 2026, 12, wd) + 7, hour, min);
   assert.match(normal.text, /street cleaning/);
   // Christmas 2026 is a Friday; pick a cleaning sign that runs on Fridays for the holiday check
-  const zFri = app.D.zones.find(z => z[2] >= 0 && z[1].some(i => isCleaning(app.D.pol[i]) && (app.D.pol[i][1][0][0] >> 5) & 1));
-  const pFri = app.D.pol[zFri[1].find(i => isCleaning(app.D.pol[i]) && (app.D.pol[i][1][0][0] >> 5) & 1)];
-  const curbFri = app.curbCtx(app.segs[zFri[2]], zFri[3], zFri, ...zFri[0][0]);
+  const zFri = app.cityData.zones.find(
+    z => z[2] >= 0 && z[1].some(i => isCleaning(app.cityData.pol[i]) && (app.cityData.pol[i][1][0][0] >> 5) & 1),
+  );
+  const pFri = app.cityData.pol[zFri[1].find(i => isCleaning(app.cityData.pol[i]) && (app.cityData.pol[i][1][0][0] >> 5) & 1)];
+  const curbFri = app.curbCtx(app.segments[zFri[2]], zFri[3], zFri, ...zFri[0][0]);
   const startFri = pFri[1][0][1];
   const holiday = at(app, curbFri, 2026, 12, 25, Math.floor(startFri / 60), startFri % 60);
   assert.doesNotMatch(holiday.text, /street cleaning/);
 });
 
 test('nyc', 'meters are free on major legal holidays', app => {
-  const z = app.D.zones.find(
-    z => z[2] >= 0 && z[1].some(i => app.D.pol[i][2][0][3] === 'meter' && (app.D.pol[i][1][0][0] >> 5) & 1),
+  const z = app.cityData.zones.find(
+    z => z[2] >= 0 && z[1].some(i => app.cityData.pol[i][2][0][3] === 'meter' && (app.cityData.pol[i][1][0][0] >> 5) & 1),
   );
-  const policy = app.D.pol[z[1].find(i => app.D.pol[i][2][0][3] === 'meter')];
-  const curb = app.curbCtx(app.segs[z[2]], z[3], z, ...z[0][0]);
+  const policy = app.cityData.pol[z[1].find(i => app.cityData.pol[i][2][0][3] === 'meter')];
+  const curb = app.curbCtx(app.segments[z[2]], z[3], z, ...z[0][0]);
   const start = policy[1][0][1] + 30;
   const state = at(app, curb, 2026, 12, 25, Math.floor(start / 60), start % 60);
   assert.notEqual(state.kind, 'm');
@@ -226,7 +228,7 @@ test('pgh', '3700 Forbes Ave: $3 meters in the day, free at night, not a highway
 });
 
 test('pgh', 'residential permit areas apply only in their posted hours', app => {
-  const s = app.segs.find(x => x.permit && x.permit[2] && x.permit[2].length && !x.meters && !app.NOPARK.has(x.cls));
+  const s = app.segments.find(x => x.permit && x.permit[2] && x.permit[2].length && !x.meters && !app.NOPARK.has(x.cls));
   const curb = curbOnSide(app, s, 'L');
   const [mask, start, end] = s.permit[2][0];
   const wd = [1, 2, 3, 4, 5, 6, 0].find(d => (mask >> d) & 1),

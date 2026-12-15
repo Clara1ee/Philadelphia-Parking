@@ -10,7 +10,7 @@ poles carries the rules pointing forward from the first pole and backward from t
 
 import os, json, math, re, sys, collections
 from pyproj import Transformer
-from common import K, M, dump, simplify, encode, compass, seg_compass, SegIndex, length, subline, ALL
+from common import METERS_PER_DEG_LNG, METERS_PER_DEG_LAT, dump, simplify, encode, compass, seg_compass, SegIndex, length, subline, ALL
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 RAW = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'raw', 'nyc')
@@ -213,7 +213,7 @@ for f in cl:
         }
     )
 print('segments', len(segs))
-IX = SegIndex([s['co'] for s in segs])
+street_index = SegIndex([s['co'] for s in segs])
 
 tr = Transformer.from_crs('EPSG:2263', 'EPSG:4326', always_xy=True)
 signs = json.load(open(f'{RAW}/signs.json'))
@@ -231,7 +231,7 @@ for sg in signs:
         continue
     lng, lat = tr.transform(float(sg['sign_x_coord']), float(sg['sign_y_coord']))
     want = norm(sg.get('on_street'))
-    hit = IX.nearest(lng, lat, 30, ok=lambda si: segs[si]['norm'] == want) or IX.nearest(lng, lat, 12)
+    hit = street_index.nearest(lng, lat, 30, ok=lambda si: segs[si]['norm'] == want) or street_index.nearest(lng, lat, 12)
     if not hit:
         stats['no street nearby'] += 1
         continue
@@ -253,7 +253,7 @@ for sg in signs:
         ad = {'North': (0, 1), 'South': (0, -1), 'East': (1, 0), 'West': (-1, 0)}.get(sg.get('arrow_direction'))
         a, b = s['co'][0], s['co'][-1]
         if ad:
-            fwd = ad[0] * (b[0] - a[0]) * K + ad[1] * (b[1] - a[1]) * M >= 0
+            fwd = ad[0] * (b[0] - a[0]) * METERS_PER_DEG_LNG + ad[1] * (b[1] - a[1]) * METERS_PER_DEG_LAT >= 0
         else:
             mode = 'both'
     placed[(si, side)].append((t, mode, fwd, polkey[key]))
@@ -322,7 +322,7 @@ for f in faces:
     line = max(g, key=len) if f['geometry']['type'] == 'MultiLineString' else g
     mid = line[len(line) // 2]
     want = norm(p.get('on_street'))
-    hit = IX.nearest(mid[0], mid[1], 25, ok=lambda si: segs[si]['norm'] == want)
+    hit = street_index.nearest(mid[0], mid[1], 25, ok=lambda si: segs[si]['norm'] == want)
     if not hit:
         fstat['unmatched'] += 1
         continue
@@ -339,8 +339,8 @@ for f in faces:
 print('meter faces', dict(fstat))
 
 # ---------- write ----------
-R = [[i, 0, 0, 0, meters[i], 0] for i in sorted(meters)]
+rule_rows = [[i, 0, 0, 0, meters[i], 0] for i in sorted(meters)]
 dump({'names': names, 'g': [[s['n'], s['cls'], encode(simplify(s['co'], 1.0))] for s in segs]}, f'{OUT}/geo.json')
-dump({'times': [], 'r': R, 'garages': []}, f'{OUT}/rules.json')
+dump({'times': [], 'r': rule_rows, 'garages': []}, f'{OUT}/rules.json')
 dump({'pol': POL, 'zones': ZONES, 'hyd': [], 'sp': [], 'core': [], 'area': [], 'rowdsArea': []}, f'{OUT}/zones.json')
 dump({'addr': [s['addr'] for s in segs], 'clos': {}, 'fetched': '2026-12-14'}, f'{OUT}/details.json')

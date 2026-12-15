@@ -13,7 +13,7 @@ Everything else is left unknown in the app.
 
 import os, csv, json, re, sys, collections
 from pyproj import Transformer
-from common import K, M, dump, simplify, encode, seg_compass, SegIndex
+from common import METERS_PER_DEG_LNG, METERS_PER_DEG_LAT, dump, simplify, encode, seg_compass
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 RAW = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'raw', 'pgh')
@@ -110,7 +110,6 @@ for f in cl:
     byid[p.get('streetcl_i')] = len(segs)
     segs.append(s)
 print('segments', len(segs))
-IX = SegIndex([s['co'] for s in segs])
 
 # ---------- meter areas (rates) ----------
 areas = json.load(open(f'{RAW}/meter_areas.geojson'))['features']
@@ -177,7 +176,7 @@ def near_terminal(pt, street):
             for t in TGRID[(gx + i, gy + j)]:
                 if (t.get('lot') or '').strip():
                     continue
-                d = ((t['longitude'] - pt[0]) * K) ** 2 + ((t['latitude'] - pt[1]) * M) ** 2
+                d = ((t['longitude'] - pt[0]) * METERS_PER_DEG_LNG) ** 2 + ((t['latitude'] - pt[1]) * METERS_PER_DEG_LAT) ** 2
                 same = street.split(' ')[0] in norm(t.get('location'))
                 if d < 150**2 and same and (best is None or d < best[0]):
                     best = (d, t)
@@ -375,7 +374,7 @@ def between(street, cross_a, cross_b):
     def corner(cross):
         return min(
             ((a, b) for a in ends(street) for b in ends(cross)),
-            key=lambda ab: ((ab[0][0] - ab[1][0]) * K) ** 2 + ((ab[0][1] - ab[1][1]) * M) ** 2,
+            key=lambda ab: ((ab[0][0] - ab[1][0]) * METERS_PER_DEG_LNG) ** 2 + ((ab[0][1] - ab[1][1]) * METERS_PER_DEG_LAT) ** 2,
         )[0]
 
     a, b = corner(cross_a), corner(cross_b)
@@ -440,8 +439,8 @@ for i, s in enumerate(segs):
         ZONES.append([[list(p) for p in simplify(s['co'], 1.0)], [len(POL) - 1], i, side, seg_compass(s['co'], side)])
 
 # ---------- write ----------
-R = [[i, s['perm'], 0, 0, s['meters'] or 0, 0] for i, s in enumerate(segs) if s['perm'] or s['meters']]
+rule_rows = [[i, s['perm'], 0, 0, s['meters'] or 0, 0] for i, s in enumerate(segs) if s['perm'] or s['meters']]
 dump({'names': names, 'g': [[s['n'], s['cls'], encode(simplify(s['co'], 1.0))] for s in segs]}, f'{OUT}/geo.json')
-dump({'times': [], 'r': R, 'garages': GARAGES + list(lots.values())}, f'{OUT}/rules.json')
+dump({'times': [], 'r': rule_rows, 'garages': GARAGES + list(lots.values())}, f'{OUT}/rules.json')
 dump({'pol': POL, 'zones': ZONES, 'hyd': [], 'sp': [], 'core': [], 'area': [], 'rowdsArea': []}, f'{OUT}/zones.json')
 dump({'addr': [s['addr'] for s in segs], 'clos': {}, 'fetched': '2026-12-14'}, f'{OUT}/details.json')

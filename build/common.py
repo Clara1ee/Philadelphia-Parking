@@ -6,8 +6,8 @@ geo.json, rules.json, zones.json, details.json.
 
 import json, math, os
 
-K = math.cos(math.radians(40)) * 111320  # metres per degree of longitude (matches js/engine.js)
-M = 111320  # metres per degree of latitude
+METERS_PER_DEG_LNG = math.cos(math.radians(40)) * 111320  # metres per degree of longitude (matches js/util.js)
+METERS_PER_DEG_LAT = 111320  # metres per degree of latitude
 
 
 def dump(obj, path):
@@ -22,11 +22,11 @@ def simplify(pts, tol=1.0):
     if len(pts) < 3:
         return list(pts)
     (ax, ay), (bx, by) = pts[0], pts[-1]
-    dx, dy = (bx - ax) * K, (by - ay) * M
+    dx, dy = (bx - ax) * METERS_PER_DEG_LNG, (by - ay) * METERS_PER_DEG_LAT
     L = math.hypot(dx, dy) or 1e-9
     i, dm = 0, -1
     for k in range(1, len(pts) - 1):
-        px, py = (pts[k][0] - ax) * K, (pts[k][1] - ay) * M
+        px, py = (pts[k][0] - ax) * METERS_PER_DEG_LNG, (pts[k][1] - ay) * METERS_PER_DEG_LAT
         d = abs(dy * px - dx * py) / L
         if d > dm:
             i, dm = k, d
@@ -53,7 +53,7 @@ def compass(dx, dy, side):
 
 def seg_compass(co, side):
     a, b = co[0], co[-1]
-    return compass((b[0] - a[0]) * K, (b[1] - a[1]) * M, side)
+    return compass((b[0] - a[0]) * METERS_PER_DEG_LNG, (b[1] - a[1]) * METERS_PER_DEG_LAT, side)
 
 
 class SegIndex:
@@ -77,8 +77,8 @@ class SegIndex:
         """Distance (m), side 'L'/'R' and position along the segment (m)."""
         c, best, run = self.co[si], None, 0.0
         for k in range(len(c) - 1):
-            ax, ay = (c[k][0] - lng) * K, (c[k][1] - lat) * M
-            bx, by = (c[k + 1][0] - lng) * K, (c[k + 1][1] - lat) * M
+            ax, ay = (c[k][0] - lng) * METERS_PER_DEG_LNG, (c[k][1] - lat) * METERS_PER_DEG_LAT
+            bx, by = (c[k + 1][0] - lng) * METERS_PER_DEG_LNG, (c[k + 1][1] - lat) * METERS_PER_DEG_LAT
             dx, dy = bx - ax, by - ay
             L2 = dx * dx + dy * dy or 1e-9
             t = max(0, min(1, -(ax * dx + ay * dy) / L2))
@@ -101,7 +101,7 @@ class SegIndex:
 
 
 def length(c):
-    return sum(math.hypot((c[k + 1][0] - c[k][0]) * K, (c[k + 1][1] - c[k][1]) * M) for k in range(len(c) - 1))
+    return sum(math.hypot((c[k + 1][0] - c[k][0]) * METERS_PER_DEG_LNG, (c[k + 1][1] - c[k][1]) * METERS_PER_DEG_LAT) for k in range(len(c) - 1))
 
 
 def subline(c, t0, t1, offset=0.0, side='L'):
@@ -109,12 +109,12 @@ def subline(c, t0, t1, offset=0.0, side='L'):
     out, run = [], 0.0
     for k in range(len(c) - 1):
         (x0, y0), (x1, y1) = c[k], c[k + 1]
-        dx, dy = (x1 - x0) * K, (y1 - y0) * M
+        dx, dy = (x1 - x0) * METERS_PER_DEG_LNG, (y1 - y0) * METERS_PER_DEG_LAT
         L = math.hypot(dx, dy) or 1e-9
         a, b = max(t0, run), min(t1, run + L)
         if a < b or (a == b and not out):
             nx, ny = (-dy, dx) if side == 'L' else (dy, -dx)
-            ox, oy = nx / L * offset / K, ny / L * offset / M
+            ox, oy = nx / L * offset / METERS_PER_DEG_LNG, ny / L * offset / METERS_PER_DEG_LAT
             for t in ((a, b) if not out else (b,)):
                 f = (t - run) / L
                 out.append((round(x0 + f * (x1 - x0) + ox, 6), round(y0 + f * (y1 - y0) + oy, 6)))

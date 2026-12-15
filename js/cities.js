@@ -4,20 +4,20 @@
    entry to CITIES with the fields documented on the Philadelphia entry. */
 
 /* ---------- holiday helpers ---------- */
-const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const isoDate = (y, month, day) => `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
-/** Day of month of the nth weekday wd (0 = Sunday) in month m. */
-function nthWeekday(y, m, wd, n) {
-  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
-  return 1 + ((wd - first + 7) % 7) + 7 * (n - 1);
+/** Day of month of the nth weekday (0 = Sunday) in a month. */
+function nthWeekday(y, month, weekday, nth) {
+  const first = new Date(Date.UTC(y, month - 1, 1)).getUTCDay();
+  return 1 + ((weekday - first + 7) % 7) + 7 * (nth - 1);
 }
-/** Day of month of the last weekday wd in month m. */
-function lastWeekday(y, m, wd) {
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate(),
-    w = new Date(Date.UTC(y, m - 1, last)).getUTCDay();
-  return last - ((w - wd + 7) % 7);
+/** Day of month of the last weekday (0 = Sunday) in a month. */
+function lastWeekday(y, month, weekday) {
+  const last = new Date(Date.UTC(y, month, 0)).getUTCDate(),
+    firstDay = new Date(Date.UTC(y, month - 1, last)).getUTCDay();
+  return last - ((firstDay - weekday + 7) % 7);
 }
-/** Western Easter Sunday as [month, day] (Meeus/Jones/Butcher algorithm). */
+/** Western Easter Sunday as [month, day] (Meeus/Jones/Butcher algorithm; the one-letter names follow the published algorithm). */
 function easter(y) {
   const a = y % 19,
     b = Math.floor(y / 100),
@@ -37,7 +37,7 @@ function easter(y) {
 function holidaySet(list) {
   const cache = new Map();
   return y => {
-    if (!cache.has(y)) cache.set(y, new Map(list(y).map(([m, d, n]) => [ymd(y, m, d), n])));
+    if (!cache.has(y)) cache.set(y, new Map(list(y).map(([month, day, name]) => [isoDate(y, month, day), name])));
     return cache.get(y);
   };
 }
@@ -45,11 +45,11 @@ function holidaySet(list) {
 /* ---------- calendars ---------- */
 /* Philadelphia: the nine holidays when the PPA doesn't enforce meters or residential time limits. */
 const PPA_HOLIDAYS = holidaySet(y => {
-  const [em, ed] = easter(y);
+  const [easterMonth, easterDay] = easter(y);
   return [
     [1, 1, 'New Year’s Day'],
     [1, nthWeekday(y, 1, 1, 3), 'Martin Luther King Day'],
-    [em, ed, 'Easter Sunday'],
+    [easterMonth, easterDay, 'Easter Sunday'],
     [5, lastWeekday(y, 5, 1), 'Memorial Day'],
     [6, 19, 'Juneteenth'],
     [7, 4, 'Independence Day'],
@@ -233,11 +233,11 @@ const CITIES = {
       'Between Broad and 6th Streets, Spring Garden to South, the city read every sign, so you get the exact curb. Elsewhere, including Rittenhouse, answers come from meter records, street cleaning, permit blocks, closures and the Spruce and Pine curb map. Anything else is marked unknown, never guessed.',
     sources:
       'Sources: City of Philadelphia open data (street centerlines, SweepPHL routes, snow routes, street-closure permits, 2015 meter inventory, Spruce and Pine curb zones), the city’s SMART project curb data (June 2025), PPA permit blocks, PPA 2025 meter rates and PPA garage pages. Downloaded December 14, 2026; rules rechecked December 14, 2026, including the PPA’s nine free holidays. Street cleaning is off until spring; use the time menu to preview a 2026 summer weekday.',
-    stats: (D, segs) => [
+    stats: (data, segs) => [
       ['5,551', 'curbs read sign by sign'],
-      [segs.filter(s => s.meters).length.toLocaleString(), 'metered blocks'],
-      [segs.filter(s => s.clean).length.toLocaleString(), 'cleaning-route blocks'],
-      [D.garages.filter(g => g[6] === 'g').length, 'PPA garages with rates'],
+      [segs.filter(segment => segment.meters).length.toLocaleString(), 'metered blocks'],
+      [segs.filter(segment => segment.clean).length.toLocaleString(), 'cleaning-route blocks'],
+      [data.garages.filter(garage => garage[6] === 'g').length, 'PPA garages with rates'],
     ],
     presets: [['Summer weekday, 2026 season', () => fromLocal(2026, 7, 15, 10, 30)]],
     // payment, booking, the law, garages
@@ -262,18 +262,18 @@ const CITIES = {
       note: inSeason =>
         `Ran April 6 to October 29 in 2026, with tickets from April 20. ${inSeason ? 'In season.' : 'Off season now; 2027 dates aren’t announced yet.'}`,
     },
-    /** Text of a holiday that frees paid and time-limited parking at p, or null. */
-    holiday(p) {
-      const name = PPA_HOLIDAYS(p.y).get(p.ymd);
+    /** Text of a holiday that frees paid and time-limited parking at clock, or null. */
+    holiday(clock) {
+      const name = PPA_HOLIDAYS(clock.y).get(clock.ymd);
       return name ? `Free: ${name}, the PPA doesn’t enforce meters or time limits` : null;
     },
-    /** Is a sign rule with this flag ('asp', 'meter') switched off at p? */
+    /** Is a sign rule with this flag ('asp', 'meter') switched off at clock? */
     suspended: () => false,
     // meters: { text: label, perHour: dollars per hour, src: source line } for a meter band
     rate(ctx, band) {
       if (ctx.inCore || ctx.inArea) {
-        const r = band[3] >= 240 ? 2.5 : ctx.inCore ? 4 : 3.5;
-        return { text: `$${r.toFixed(2)}/hr`, perHour: r, src: 'PPA Center City rates, July 2025' };
+        const rate = band[3] >= 240 ? 2.5 : ctx.inCore ? 4 : 3.5;
+        return { text: `$${rate.toFixed(2)}/hr`, perHour: rate, src: 'PPA Center City rates, July 2025' };
       }
       return {
         text: `${money2(band[4])}/hr in the 2015 record`,
@@ -296,25 +296,25 @@ const CITIES = {
     curbMap: { src: 'Streets Dept. Spruce and Pine curb zones, updated Oct 2024', tag: ['md', 'Medium: no hours in the data'] },
     closurePermitUrl: id =>
       `https://stsweb.phila.gov/StreetClosureAPI/api/Permits/GetPermitPDF.pdf/?permitId=${encodeURIComponent(id)}`,
-    permitLine: (s, c) => ({
-      text: c.perm
-        ? `District ${s.permit[0]}. Cars without that permit get only the time on the sign. Since January 2026 guest day passes are bought online with the guest’s plate ($7 a day).`
-        : `District ${s.permit[0]} covers the other side of this block.`,
+    permitLine: (segment, curb) => ({
+      text: curb.perm
+        ? `District ${segment.permit[0]}. Cars without that permit get only the time on the sign. Since January 2026 guest day passes are bought online with the guest’s plate ($7 a day).`
+        : `District ${segment.permit[0]} covers the other side of this block.`,
       src: 'PPA permit blocks, city open data',
       tag: ['md', 'Medium: hours and limit aren’t in the data'],
     }),
-    permitVerdict: s =>
-      `District ${s.permit[0]} permit holders can stay. Everyone else gets only the time on the sign; its hours aren’t in city data.`,
-    unknown(c) {
-      const u = [];
-      if (!c.zone) {
-        u.push('loading zones', 'rush-hour bans', 'valet and tow zones');
-        if (!c.meters) u.push('meters');
+    permitVerdict: segment =>
+      `District ${segment.permit[0]} permit holders can stay. Everyone else gets only the time on the sign; its hours aren’t in city data.`,
+    unknown(curb) {
+      const unknown = [];
+      if (!curb.zone) {
+        unknown.push('loading zones', 'rush-hour bans', 'valet and tow zones');
+        if (!curb.meters) unknown.push('meters');
       }
-      u.push('temporary signs for moves or events');
-      return u;
+      unknown.push('temporary signs for moves or events');
+      return unknown;
     },
-    zoneNote: c => (c.inCore ? 'Center City Core meter zone' : c.inArea ? 'Center City meter zone' : ''),
+    zoneNote: curb => (curb.inCore ? 'Center City Core meter zone' : curb.inArea ? 'Center City meter zone' : ''),
     // snow and event check (web search, inside Claude only)
     alerts: {
       snow: 'Has the City of Philadelphia declared a snow emergency that is in effect now or announced for the next 48 hours?',
@@ -346,10 +346,10 @@ const CITIES = {
       'Every curb answer comes from NYC DOT’s inventory of current street signs. Each sign is placed by its position and arrow, so the curb between two poles gets the rules pointing at it. Meter prices come from DOT’s ParkNYC block faces. Street cleaning is off on the official Alternate Side Parking holidays, and meters are off on Sundays and major legal holidays.',
     sources:
       'Sources: NYC Open Data (DOT parking regulation signs, ParkNYC meter block faces, street centerline), NYC DOT 2026 and 2027 Alternate Side Parking calendars, and NYC311 meter rules. Downloaded December 14, 2026. About 3,900 Manhattan signs have no position in DOT’s data and aren’t shown.',
-    stats: (D, segs) => [
+    stats: (data, segs) => [
       ['52,427', 'signs placed on the curb'],
       ['50,690', 'curb stretches'],
-      [segs.filter(s => s.meters).length.toLocaleString(), 'blocks with meter rates'],
+      [segs.filter(segment => segment.meters).length.toLocaleString(), 'blocks with meter rates'],
       ['2026–27', 'street-cleaning holidays'],
     ],
     presets: [],
@@ -371,8 +371,9 @@ const CITIES = {
     },
     snow: false,
     cleaning: null, // street cleaning comes from the signs themselves (flag 'asp')
-    holiday: (p, state) => (state.metered && NYC_MLH.has(p.ymd) ? 'Free: major legal holiday, meters aren’t in effect' : null),
-    suspended: (flag, p) => (flag === 'asp' && NYC_ASP.has(p.ymd)) || (flag === 'meter' && NYC_MLH.has(p.ymd)),
+    holiday: (clock, state) =>
+      state.metered && NYC_MLH.has(clock.ymd) ? 'Free: major legal holiday, meters aren’t in effect' : null,
+    suspended: (flag, clock) => (flag === 'asp' && NYC_ASP.has(clock.ymd)) || (flag === 'meter' && NYC_MLH.has(clock.ymd)),
     rate: (ctx, band) => ({
       text: band[5] || `${money2(band[4])} first hour`,
       perHour: band[4] / 100,
@@ -382,7 +383,8 @@ const CITIES = {
     stayCost(ctx, band, mins) {
       const tiers = ((band[5] || '').match(/\d+\.\d\d/g) || [band[4] / 100]).map(Number);
       let cost = 0;
-      for (let h = 0; h * 60 < mins; h++) cost += tiers[Math.min(h, tiers.length - 1)] * Math.min(1, (mins - h * 60) / 60);
+      for (let hour = 0; hour * 60 < mins; hour++)
+        cost += tiers[Math.min(hour, tiers.length - 1)] * Math.min(1, (mins - hour * 60) / 60);
       return cost;
     },
     meterLine: {
@@ -398,8 +400,8 @@ const CITIES = {
     closurePermitUrl: null,
     permitLine: () => null,
     permitVerdict: () => '',
-    unknown: c =>
-      c.zone
+    unknown: curb =>
+      curb.zone
         ? ['temporary signs for film shoots, moves or events', 'signs missing from DOT’s inventory']
         : ['every sign on this curb: none are on record here'],
     zoneNote: () => '',
@@ -431,10 +433,10 @@ const CITIES = {
       'Pittsburgh doesn’t publish sign-by-sign data. Answers come from the Parking Authority’s metered streets and current payment points, its published meter hours (including the late-night South Side and Lawrenceville districts) and holidays, meter-area rates, and the residential permit areas. Anything else, like loading zones or sweeping days, is marked unknown.',
     sources:
       'Sources: Western Pennsylvania Regional Data Center (city street centerlines, metered streets, meter areas, current payment points, pay stations, residential permit parking areas), downloaded December 14, 2026. Meter hours, holidays and garage rates: Pittsburgh Parking Authority website, checked December 14, 2026.',
-    stats: (D, segs) => [
-      [segs.filter(s => s.meters).length.toLocaleString(), 'metered blocks'],
-      [segs.filter(s => s.permit).length.toLocaleString(), 'permit-area blocks'],
-      [D.garages.length, 'Parking Authority garages and lots'],
+    stats: (data, segs) => [
+      [segs.filter(segment => segment.meters).length.toLocaleString(), 'metered blocks'],
+      [segs.filter(segment => segment.permit).length.toLocaleString(), 'permit-area blocks'],
+      [data.garages.length, 'Parking Authority garages and lots'],
       ['25', 'meter areas with rates'],
     ],
     presets: [],
@@ -453,8 +455,8 @@ const CITIES = {
     },
     snow: false,
     cleaning: null, // sweeping routes exist but their schedule isn't published as data
-    holiday: (p, state) => {
-      const name = state.metered && PGH_METER_HOLIDAYS.get(p.ymd);
+    holiday: (clock, state) => {
+      const name = state.metered && PGH_METER_HOLIDAYS.get(clock.ymd);
       return name ? `Free: ${name}, the Parking Authority doesn’t enforce meters` : null;
     },
     suspended: () => false,
@@ -485,8 +487,8 @@ const CITIES = {
       tag: ['md', 'Medium: check the meter'],
       none: null,
       /** Pittsburgh knows the side only where a current payment point names it. */
-      forCurb(c) {
-        const side = c.meters[0][7];
+      forCurb(curb) {
+        const side = curb.meters[0][7];
         return side
           ? {
               heading: 'Meters on this side',
@@ -504,21 +506,21 @@ const CITIES = {
     curbMap: null,
     closurePermitUrl: null,
     /** Pittsburgh permit entries are [area, 'B', spans for cars without a permit, grace minutes, neighborhood]. */
-    permitLine(s) {
-      const p = s.permit;
+    permitLine(segment) {
+      const permit = segment.permit;
       return {
-        text: `Area ${p[0]}${p[4] ? ' (' + p[4] + ')' : ''}. ${p[2] && p[2].length ? 'Cars without that permit: ' + (p[3] ? dur(p[3]) + ' limit, ' : '') + p[2].map(spanTxt).join('; ') + '.' : 'Hours aren’t in the data.'}`,
+        text: `Area ${permit[0]}${permit[4] ? ' (' + permit[4] + ')' : ''}. ${permit[2] && permit[2].length ? 'Cars without that permit: ' + (permit[3] ? durationText(permit[3]) + ' limit, ' : '') + permit[2].map(spanText).join('; ') + '.' : 'Hours aren’t in the data.'}`,
         src: 'City residential permit parking areas',
         tag: ['md', 'Medium: the area map covers whole blocks'],
       };
     },
-    permitVerdict: s =>
-      `Area ${s.permit[0]} permit holders can stay. Everyone else gets ${s.permit[3] ? dur(s.permit[3]).replace('-hour', ' hour') + (s.permit[3] > 60 ? 's' : '') : 'the posted time'}.`,
-    unknown(c) {
-      const u = ['loading zones', 'no-parking signs', 'street-sweeping days'];
-      if (!c.meters) u.push('meters');
-      u.push('temporary signs for events');
-      return u;
+    permitVerdict: segment =>
+      `Area ${segment.permit[0]} permit holders can stay. Everyone else gets ${segment.permit[3] ? durationText(segment.permit[3]).replace('-hour', ' hour') + (segment.permit[3] > 60 ? 's' : '') : 'the posted time'}.`,
+    unknown(curb) {
+      const unknown = ['loading zones', 'no-parking signs', 'street-sweeping days'];
+      if (!curb.meters) unknown.push('meters');
+      unknown.push('temporary signs for events');
+      return unknown;
     },
     zoneNote: () => '',
     alerts: {
@@ -533,8 +535,8 @@ const CITIES = {
 
 /* The city in use: #nyc in the address, else the last one picked, else Philadelphia. */
 const CITY = (() => {
-  const h = location.hash.slice(1),
-    s = LS.get('pp-city');
-  return CITIES[h] || CITIES[s] || CITIES.phl;
+  const fromHash = location.hash.slice(1),
+    saved = storage.get('pp-city');
+  return CITIES[fromHash] || CITIES[saved] || CITIES.phl;
 })();
 const NOPARK = new Set([1, 9, 10]); // road classes with no parking: highways, ramps, bridges

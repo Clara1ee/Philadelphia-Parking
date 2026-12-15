@@ -2,8 +2,8 @@
 /* The map: MapLibre with no base tiles. Streets and curb stretches are drawn from our own data and
    recoloured through feature-state when the time changes, so a time change never re-uploads geometry. */
 
-const COL = { x: '#d42a2f', l: '#7b45d6', m: '#e2a400', g: '#13824a', c: '#2a6fd6' };
-const KC = {
+const KIND_MAP_COLOR = { x: '#d42a2f', l: '#7b45d6', m: '#e2a400', g: '#13824a', c: '#2a6fd6' };
+const KIND_CSS_COLOR = {
   x: 'var(--red)',
   l: 'var(--pur)',
   m: 'var(--amb)',
@@ -12,7 +12,7 @@ const KC = {
   c: 'var(--gry)',
   u: 'var(--gry)',
 };
-const SX = ['coalesce', ['feature-state', 's'], ['get', 's']];
+const MAP_STATE_EXPR = ['coalesce', ['feature-state', 's'], ['get', 's']];
 const show = { x: 1, l: 1, m: 1, g: 1, c: 1, n: 1 };
 const EMPTY = { type: 'FeatureCollection', features: [] };
 let streetsFC = null,
@@ -21,77 +21,92 @@ let streetsFC = null,
 const probe = document.createElement('i');
 probe.style.display = 'none';
 document.body.appendChild(probe);
-function css(v) {
-  probe.style.color = `var(${v})`;
+function cssVar(name) {
+  probe.style.color = `var(${name})`;
   return getComputedStyle(probe).color;
 }
-const colorExpr = () => ['match', SX, 'x', COL.x, 'l', COL.l, 'm', COL.m, 'g', COL.g, 'c', COL.c, css('--st')];
+const colorExpr = () => [
+  'match',
+  MAP_STATE_EXPR,
+  'x',
+  KIND_MAP_COLOR.x,
+  'l',
+  KIND_MAP_COLOR.l,
+  'm',
+  KIND_MAP_COLOR.m,
+  'g',
+  KIND_MAP_COLOR.g,
+  'c',
+  KIND_MAP_COLOR.c,
+  cssVar('--st'),
+];
 function opExpr() {
-  const hid = Object.keys(show).filter(k => !show[k]);
-  return hid.length ? ['match', SX, hid, 0, 1] : 1;
+  const hid = Object.keys(show).filter(kind => !show[kind]);
+  return hid.length ? ['match', MAP_STATE_EXPR, hid, 0, 1] : 1;
 }
 
 /* ---------- legend ---------- */
 function legend() {
   const items = [
-    ['x', 'No parking', COL.x],
-    ['l', 'Loading or special use only', COL.l],
-    ['m', 'Paid, permit or time limit', COL.m],
-    ['g', 'Free now', COL.g],
+    ['x', 'No parking', KIND_MAP_COLOR.x],
+    ['l', 'Loading or special use only', KIND_MAP_COLOR.l],
+    ['m', 'Paid, permit or time limit', KIND_MAP_COLOR.m],
+    ['g', 'Free now', KIND_MAP_COLOR.g],
   ];
-  if (CITY.cleaning) items.push(['c', 'Cleaning route, not now', COL.c]);
-  items.push(['n', 'No rule in city data', css('--st')]);
+  if (CITY.cleaning) items.push(['c', 'Cleaning route, not now', KIND_MAP_COLOR.c]);
+  items.push(['n', 'No rule in city data', cssVar('--st')]);
   $('legend').innerHTML = items
     .map(
-      ([k, l, c]) =>
-        `<button type="button" data-k="${k}" aria-pressed="${show[k] ? 'true' : 'false'}"><i style="background:${c}"></i>${l}</button>`,
+      ([kind, label, color]) =>
+        `<button type="button" data-k="${kind}" aria-pressed="${show[kind] ? 'true' : 'false'}"><i style="background:${color}"></i>${label}</button>`,
     )
     .join('');
 }
-$('legend').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  show[b.dataset.k] = show[b.dataset.k] ? 0 : 1;
+$('legend').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  show[button.dataset.k] = show[button.dataset.k] ? 0 : 1;
   legend();
-  for (const id of ['st', 'zn']) if (S.map && S.map.getLayer(id)) S.map.setPaintProperty(id, 'line-opacity', opExpr());
+  for (const id of ['st', 'zn'])
+    if (appState.map && appState.map.getLayer(id)) appState.map.setPaintProperty(id, 'line-opacity', opExpr());
 });
 
 /* ---------- colouring ---------- */
-function applyStates(source, fc, keys, changed, full) {
-  const src = S.mapReady && S.map.getSource(source);
-  if (!fc) return;
+function applyStates(source, collection, keys, changed, full) {
+  const src = appState.mapReady && appState.map.getSource(source);
+  if (!collection) return;
   if (full) {
-    for (const f of fc.features) f.properties.s = keys[f.id];
+    for (const feature of collection.features) feature.properties.s = keys[feature.id];
     if (src) {
-      S.map.removeFeatureState({ source });
-      src.setData(fc);
+      appState.map.removeFeatureState({ source });
+      src.setData(collection);
     }
-  } else if (src) for (const i of changed) S.map.setFeatureState({ source, id: i }, { s: keys[i] });
+  } else if (src) for (const i of changed) appState.map.setFeatureState({ source, id: i }, { s: keys[i] });
 }
-/** Recolour everything for S.T. full=true re-sends data (first paint), otherwise only changed ids. */
+/** Recolour everything for appState.T. full=true re-sends data (first paint), otherwise only changed ids. */
 function restyle(full) {
-  if (!segs.length) return;
-  const p = local(S.T);
-  const zc = zoneStates(p),
-    sc = segStates(p);
-  applyStates('zn', zonesFC, zoneK, zc, full);
-  applyStates('st', streetsFC, segK, sc, full);
+  if (!segments.length) return;
+  const clock = cityClock(appState.T);
+  const zoneChanges = zoneStates(clock),
+    segmentChanges = segStates(clock);
+  applyStates('zn', zonesFC, zoneKind, zoneChanges, full);
+  applyStates('st', streetsFC, segmentKind, segmentChanges, full);
 }
 
 /* ---------- layers ---------- */
 function addStreets() {
-  if (S.map.getSource('st') || !segs.length) return;
+  if (appState.map.getSource('st') || !segments.length) return;
   streetsFC = {
     type: 'FeatureCollection',
-    features: segs.map(s => ({
+    features: segments.map(segment => ({
       type: 'Feature',
-      id: s.id,
-      properties: { s: segK[s.id] || 'n' },
-      geometry: { type: 'LineString', coordinates: s.co },
+      id: segment.id,
+      properties: { s: segmentKind[segment.id] || 'n' },
+      geometry: { type: 'LineString', coordinates: segment.co },
     })),
   };
-  S.map.addSource('st', { type: 'geojson', data: streetsFC, tolerance: 0.3, buffer: 32 });
-  S.map.addLayer(
+  appState.map.addSource('st', { type: 'geojson', data: streetsFC, tolerance: 0.3, buffer: 32 });
+  appState.map.addLayer(
     {
       id: 'stc',
       type: 'line',
@@ -100,14 +115,22 @@ function addStreets() {
       filter: ['!=', ['get', 's'], 'n'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': css('--bg'),
+        'line-color': cssVar('--bg'),
         'line-opacity': opExpr(),
-        'line-width': ['interpolate', ['linear'], ['zoom'], 13, ['match', SX, 'n', 0, 4], 18, ['match', SX, 'n', 0, 15]],
+        'line-width': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          13,
+          ['match', MAP_STATE_EXPR, 'n', 0, 4],
+          18,
+          ['match', MAP_STATE_EXPR, 'n', 0, 15],
+        ],
       },
     },
     'selc',
   );
-  S.map.addLayer(
+  appState.map.addLayer(
     {
       id: 'st',
       type: 'line',
@@ -125,56 +148,59 @@ function addStreets() {
           ['linear'],
           ['zoom'],
           10,
-          ['match', SX, 'n', 0.5, 0.9],
+          ['match', MAP_STATE_EXPR, 'n', 0.5, 0.9],
           14,
-          ['match', SX, 'n', 1.8, 3],
+          ['match', MAP_STATE_EXPR, 'n', 1.8, 3],
           18,
-          ['match', SX, 'n', 6, 10],
+          ['match', MAP_STATE_EXPR, 'n', 6, 10],
         ],
       },
     },
     'selc',
   );
-  const l = $('load');
-  if (l) l.remove();
+  const loading = $('load');
+  if (loading) loading.remove();
   labels();
 }
 function addZones() {
-  if (S.map.getSource('zn') || !D.zones) return;
+  if (appState.map.getSource('zn') || !cityData.zones) return;
   zonesFC = {
     type: 'FeatureCollection',
-    features: D.zones.map((z, i) => ({
+    features: cityData.zones.map((zone, i) => ({
       type: 'Feature',
       id: i,
-      properties: { s: zoneK[i] || 'n' },
-      geometry: { type: 'LineString', coordinates: z[0] },
+      properties: { s: zoneKind[i] || 'n' },
+      geometry: { type: 'LineString', coordinates: zone[0] },
     })),
   };
-  S.map.addSource('zn', { type: 'geojson', data: zonesFC });
-  if (D.sp && D.sp.length) {
-    S.map.addSource('sp', {
+  appState.map.addSource('zn', { type: 'geojson', data: zonesFC });
+  if (cityData.sp && cityData.sp.length) {
+    appState.map.addSource('sp', {
       type: 'geojson',
       data: {
         type: 'FeatureCollection',
-        features: D.sp.map(z => ({
+        features: cityData.sp.map(spruceZone => ({
           type: 'Feature',
-          properties: { s: (SPZ[z[0]] || { kind: 'm' }).kind },
-          geometry: { type: 'Polygon', coordinates: z[2] },
+          properties: { s: (SPRUCE_PINE_ZONES[spruceZone[0]] || { kind: 'm' }).kind },
+          geometry: { type: 'Polygon', coordinates: spruceZone[2] },
         })),
       },
     });
-    S.map.addLayer(
+    appState.map.addLayer(
       {
         id: 'sp',
         type: 'fill',
         source: 'sp',
         minzoom: 15,
-        paint: { 'fill-color': ['match', ['get', 's'], 'x', COL.x, 'l', COL.l, COL.m], 'fill-opacity': 0.85 },
+        paint: {
+          'fill-color': ['match', ['get', 's'], 'x', KIND_MAP_COLOR.x, 'l', KIND_MAP_COLOR.l, KIND_MAP_COLOR.m],
+          'fill-opacity': 0.85,
+        },
       },
       'selc',
     );
   }
-  S.map.addLayer(
+  appState.map.addLayer(
     {
       id: 'zn',
       type: 'line',
@@ -191,10 +217,10 @@ function addZones() {
   );
 }
 function setSelection(features) {
-  if (S.mapReady) S.map.getSource('sel').setData(features ? { type: 'FeatureCollection', features } : EMPTY);
+  if (appState.mapReady) appState.map.getSource('sel').setData(features ? { type: 'FeatureCollection', features } : EMPTY);
 }
-const lineF = co => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: co } });
-const pointF = c => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } });
+const lineFeature = line => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } });
+const pointFeature = point => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: point } });
 
 function initMap() {
   if (!window.maplibregl) {
@@ -202,9 +228,13 @@ function initMap() {
     return;
   }
   try {
-    S.map = new maplibregl.Map({
+    appState.map = new maplibregl.Map({
       container: 'map',
-      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': css('--map') } }] },
+      style: {
+        version: 8,
+        sources: {},
+        layers: [{ id: 'bg', type: 'background', paint: { 'background-color': cssVar('--map') } }],
+      },
       center: CITY.center,
       zoom: CITY.zoom,
       minZoom: 9.5,
@@ -212,11 +242,11 @@ function initMap() {
       attributionControl: false,
       maxBounds: CITY.bounds,
     });
-  } catch (e) {
+  } catch (error) {
     $('load').innerHTML = '<div><b>This browser can’t draw the map.</b>It needs WebGL turned on.</div>';
     return;
   }
-  const map = S.map;
+  const map = appState.map;
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
   new ResizeObserver(() => map.resize()).observe($('map'));
   map.on('load', () => {
@@ -227,7 +257,7 @@ function initMap() {
       source: 'sel',
       filter: ['==', ['geometry-type'], 'LineString'],
       paint: {
-        'line-color': css('--ink'),
+        'line-color': cssVar('--ink'),
         'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 18, 13],
         'line-opacity': 0.85,
       },
@@ -239,16 +269,16 @@ function initMap() {
       filter: ['==', ['geometry-type'], 'Point'],
       paint: { 'circle-radius': 8, 'circle-color': '#fff', 'circle-stroke-color': '#15181c', 'circle-stroke-width': 3 },
     });
-    S.mapReady = true;
+    appState.mapReady = true;
     addStreets();
-    if (S.styled) {
+    if (appState.styled) {
       addZones();
       restyle(true);
       garageMarkers();
     }
     document.dispatchEvent(new Event('mapready'));
   });
-  map.on('click', e => pick(e.lngLat.lng, e.lngLat.lat, true));
+  map.on('click', event => pick(event.lngLat.lng, event.lngLat.lat, true));
   map.on('moveend', labels);
   map.on('move', () => {
     if (map.getZoom() < 15.2) $('labels').innerHTML = '';
@@ -260,75 +290,81 @@ function initMap() {
 /* ---------- garage and lot markers ---------- */
 const markers = [];
 function garageMarkers() {
-  if (markers.length || !D.garages || !S.mapReady) return;
-  for (const g of D.garages) {
-    const el = document.createElement('button'),
+  if (markers.length || !cityData.garages || !appState.mapReady) return;
+  for (const garage of cityData.garages) {
+    const marker = document.createElement('button'),
       // the marker shows the shortest stay's price: the 1-hour or per-hour rate, else the first non-monthly rate
-      first = g[4].find(r => /1 hour|per hour/i.test(r[0])) || g[4].find(r => !/monthly/i.test(r[0]));
-    el.type = 'button';
-    el.className = 'gm' + (g[6] === 'l' ? ' l' : '');
-    el.innerHTML = '<b>P</b>' + (first ? esc(String(first[1]).replace(/\.00$/, '')) : g[6] === 'g' ? 'Monthly' : '');
-    el.setAttribute('aria-label', `${g[0]}, ${g[1]}`);
-    el.addEventListener('click', ev => {
-      ev.stopPropagation();
-      showGarage(g);
+      first = garage[4].find(row => /1 hour|per hour/i.test(row[0])) || garage[4].find(row => !/monthly/i.test(row[0]));
+    marker.type = 'button';
+    marker.className = 'gm' + (garage[6] === 'l' ? ' l' : '');
+    marker.innerHTML =
+      '<b>P</b>' + (first ? escapeHtml(String(first[1]).replace(/\.00$/, '')) : garage[6] === 'g' ? 'Monthly' : '');
+    marker.setAttribute('aria-label', `${garage[0]}, ${garage[1]}`);
+    marker.addEventListener('click', event => {
+      event.stopPropagation();
+      showGarage(garage);
     });
-    markers.push([new maplibregl.Marker({ element: el }).setLngLat(g[2]).addTo(S.map), el, g]);
+    markers.push([new maplibregl.Marker({ element: marker }).setLngLat(garage[2]).addTo(appState.map), marker, garage]);
   }
   garageVisibility();
 }
 function garageVisibility() {
-  const z = S.map.getZoom();
-  for (const [, el, g] of markers) el.style.display = z >= (g[6] === 'g' ? 12.5 : 13.5) ? '' : 'none';
+  const zoom = appState.map.getZoom();
+  for (const [, marker, garage] of markers) marker.style.display = zoom >= (garage[6] === 'g' ? 12.5 : 13.5) ? '' : 'none';
 }
 
 /* ---------- street name labels (HTML, longest stretch of each name in view) ---------- */
 function labels() {
   const box = $('labels'),
-    map = S.map;
+    map = appState.map;
   if (!map || map.getZoom() < 15.2) {
     box.innerHTML = '';
     return;
   }
-  const b = map.getBounds(),
+  const bounds = map.getBounds(),
     seen = new Map(),
-    W = map.getCanvas().clientWidth,
-    H = map.getCanvas().clientHeight;
-  for (let i = Math.floor(b.getWest() / 0.004); i <= Math.floor(b.getEast() / 0.004); i++)
-    for (let j = Math.floor(b.getSouth() / 0.004); j <= Math.floor(b.getNorth() / 0.004); j++)
-      for (const s of grid.get(i + ',' + j) || []) {
-        const a = s.co[0],
-          z = s.co[s.co.length - 1],
-          m = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
-        if (!b.contains(m)) continue;
-        const pa = map.project(a),
-          pz = map.project(z),
-          len = Math.hypot(pz.x - pa.x, pz.y - pa.y),
-          pm = map.project(m);
-        if (pm.x < 30 || pm.y < 30 || pm.x > W - 30 || pm.y > H - 30) continue;
-        const prev = seen.get(s.nameId);
+    width = map.getCanvas().clientWidth,
+    height = map.getCanvas().clientHeight;
+  for (let i = Math.floor(bounds.getWest() / 0.004); i <= Math.floor(bounds.getEast() / 0.004); i++)
+    for (let j = Math.floor(bounds.getSouth() / 0.004); j <= Math.floor(bounds.getNorth() / 0.004); j++)
+      for (const segment of segmentGrid.get(i + ',' + j) || []) {
+        const start = segment.co[0],
+          end = segment.co[segment.co.length - 1],
+          middle = [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
+        if (!bounds.contains(middle)) continue;
+        const startPx = map.project(start),
+          endPx = map.project(end),
+          len = Math.hypot(endPx.x - startPx.x, endPx.y - startPx.y),
+          middlePx = map.project(middle);
+        if (middlePx.x < 30 || middlePx.y < 30 || middlePx.x > width - 30 || middlePx.y > height - 30) continue;
+        const prev = seen.get(segment.nameId);
         if (!prev || len > prev.len)
-          seen.set(s.nameId, { len, pm, ang: (Math.atan2(pz.y - pa.y, pz.x - pa.x) * 180) / Math.PI, n: D.names[s.nameId] });
+          seen.set(segment.nameId, {
+            len,
+            pm: middlePx,
+            ang: (Math.atan2(endPx.y - startPx.y, endPx.x - startPx.x) * 180) / Math.PI,
+            n: cityData.names[segment.nameId],
+          });
       }
   box.innerHTML = [...seen.values()]
     .sort((x, y) => y.len - x.len)
     .slice(0, 30)
-    .filter(v => v.len >= 90)
-    .map(v => {
-      let an = v.ang;
-      if (an > 90) an -= 180;
-      if (an < -90) an += 180;
-      return `<div class="lbl" style="transform:translate(${v.pm.x}px,${v.pm.y}px) translate(-50%,-50%) rotate(${an}deg)">${esc(title(v.n))}</div>`;
+    .filter(label => label.len >= 90)
+    .map(label => {
+      let angle = label.ang;
+      if (angle > 90) angle -= 180;
+      if (angle < -90) angle += 180;
+      return `<div class="lbl" style="transform:translate(${label.pm.x}px,${label.pm.y}px) translate(-50%,-50%) rotate(${angle}deg)">${escapeHtml(titleCase(label.n))}</div>`;
     })
     .join('');
 }
 
 function retheme() {
-  if (!S.mapReady) return;
-  S.map.setPaintProperty('bg', 'background-color', css('--map'));
-  for (const id of ['st', 'zn']) if (S.map.getLayer(id)) S.map.setPaintProperty(id, 'line-color', colorExpr());
-  if (S.map.getLayer('stc')) S.map.setPaintProperty('stc', 'line-color', css('--bg'));
-  S.map.setPaintProperty('selc', 'line-color', css('--ink'));
+  if (!appState.mapReady) return;
+  appState.map.setPaintProperty('bg', 'background-color', cssVar('--map'));
+  for (const id of ['st', 'zn']) if (appState.map.getLayer(id)) appState.map.setPaintProperty(id, 'line-color', colorExpr());
+  if (appState.map.getLayer('stc')) appState.map.setPaintProperty('stc', 'line-color', cssVar('--bg'));
+  appState.map.setPaintProperty('selc', 'line-color', cssVar('--ink'));
   legend();
 }
 new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -336,66 +372,66 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
 
 /* ---------- picking a curb ---------- */
 function nearSeg(lng, lat, maxm) {
-  const gx = Math.floor(lng / 0.004),
-    gy = Math.floor(lat / 0.004);
+  const cellX = Math.floor(lng / 0.004),
+    cellY = Math.floor(lat / 0.004);
   let best = null;
   for (let i = -1; i <= 1; i++)
     for (let j = -1; j <= 1; j++)
-      for (const s of grid.get(gx + i + ',' + (gy + j)) || []) {
-        const co = s.co;
-        for (let k = 0; k < co.length - 1; k++) {
-          const ax = (co[k][0] - lng) * K,
-            ay = (co[k][1] - lat) * M,
-            dx = (co[k + 1][0] - lng) * K - ax,
-            dy = (co[k + 1][1] - lat) * M - ay;
-          const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1e-9))),
-            d = Math.hypot(ax + t * dx, ay + t * dy);
-          if (d <= maxm && (!best || d < best.d))
-            best = { s, d, side: dx * (-ay - t * dy) - dy * (-ax - t * dx) > 0 ? 'L' : 'R' };
+      for (const segment of segmentGrid.get(cellX + i + ',' + (cellY + j)) || []) {
+        const line = segment.co;
+        for (let k = 0; k < line.length - 1; k++) {
+          const ax = (line[k][0] - lng) * METERS_PER_DEG_LNG,
+            ay = (line[k][1] - lat) * METERS_PER_DEG_LAT,
+            dx = (line[k + 1][0] - lng) * METERS_PER_DEG_LNG - ax,
+            dy = (line[k + 1][1] - lat) * METERS_PER_DEG_LAT - ay;
+          const along = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1e-9))),
+            distance = Math.hypot(ax + along * dx, ay + along * dy);
+          if (distance <= maxm && (!best || distance < best.d))
+            best = { s: segment, d: distance, side: dx * (-ay - along * dy) - dy * (-ax - along * dx) > 0 ? 'L' : 'R' };
         }
       }
   return best;
 }
-function nearZone(lng, lat, s, side) {
-  const gx = Math.floor(lng / 0.002),
-    gy = Math.floor(lat / 0.002);
+function nearZone(lng, lat, segment, side) {
+  const cellX = Math.floor(lng / 0.002),
+    cellY = Math.floor(lat / 0.002);
   let best = null;
   for (let i = -1; i <= 1; i++)
     for (let j = -1; j <= 1; j++)
-      for (const zi of zgrid.get(gx + i + ',' + (gy + j)) || []) {
-        const z = D.zones[zi];
-        if (z[2] !== s.id || z[3] !== side) continue;
-        const d = dist(lng, lat, z[0]);
-        if (d <= 18 && (!best || d < best.d)) best = { zi, d };
+      for (const zoneId of zoneGrid.get(cellX + i + ',' + (cellY + j)) || []) {
+        const zone = cityData.zones[zoneId];
+        if (zone[2] !== segment.id || zone[3] !== side) continue;
+        const distance = distanceToLine(lng, lat, zone[0]);
+        if (distance <= 18 && (!best || distance < best.d)) best = { zi: zoneId, d: distance };
       }
-  return best ? D.zones[best.zi] : null;
+  return best ? cityData.zones[best.zi] : null;
 }
-function nearSp(lng, lat, s, side) {
+function nearSp(lng, lat, segment, side) {
   let best = null;
-  for (const z of D.sp || []) {
-    if (z[3] !== s.id || z[4] !== side) continue;
-    const r = z[2][0],
-      d = inPoly(lng, lat, r) ? 0 : dist(lng, lat, r);
-    if (d <= 10 && (!best || d < best.d)) best = { z, d };
+  for (const spruceZone of cityData.sp || []) {
+    if (spruceZone[3] !== segment.id || spruceZone[4] !== side) continue;
+    const ring = spruceZone[2][0],
+      distance = insidePolygon(lng, lat, ring) ? 0 : distanceToLine(lng, lat, ring);
+    if (distance <= 10 && (!best || distance < best.d)) best = { z: spruceZone, d: distance };
   }
   return best ? best.z : null;
 }
 function pick(lng, lat, tap) {
-  if (!segs.length) return;
-  const n = nearSeg(lng, lat, tap ? 45 : 120);
-  if (!n) {
+  if (!segments.length) return;
+  const nearest = nearSeg(lng, lat, tap ? 45 : 120);
+  if (!nearest) {
     toast('No street right there. Tap closer to a street line.');
     return;
   }
-  pickCurb(n.s, n.side, lng, lat);
+  pickCurb(nearest.s, nearest.side, lng, lat);
 }
-async function pickCurb(s, side, lng, lat) {
-  S.back = null;
-  if (!D.zones || !D.fetched) {
+async function pickCurb(segment, side, lng, lat) {
+  appState.back = null;
+  if (!cityData.zones || !cityData.fetched) {
     openSheet();
     $('panel').innerHTML = '<div class="where">Loading this block’s rules…</div>';
     await allReady();
   }
-  S.sel = curbCtx(s, side, nearZone(lng, lat, s, side), lng, lat);
+  appState.sel = curbCtx(segment, side, nearZone(lng, lat, segment, side), lng, lat);
   renderCurb();
 }

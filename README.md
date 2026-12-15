@@ -40,7 +40,12 @@ js/
   map.js            MapLibre layers, feature-state recolouring, tap → curb
   card.js           curb answer card, garage card, start screen
   controls.js       time menu, city switcher, address search, location, sheet drag
-  tools.js          Find a spot, My car, Scan, Alerts, reports, odds
+  tools.js          what the tools share: Claude capabilities, panels, small helpers
+  car.js            My car: move-by time, reminder, check-in
+  reports.js        crowd reports and odds of finding a spot
+  scan.js           Scan a sign from a photo
+  find.js           Find a spot for a whole visit
+  alerts.js         snow emergencies and big events
   app.js            boot order
 lib/                MapLibre GL 4.7.1 (bundled; no map tiles needed)
 data/<city>/        geo.json · rules.json · zones.json · details.json
@@ -74,6 +79,7 @@ consistent.
 ## Run locally
 ```sh
 python3 -m http.server 8000     # then open http://localhost:8000/#nyc  (or #phl, #pgh)
+npm install && pip install -r requirements.txt   # only for tests, lint and rebuilding data
 ```
 
 ## Tests

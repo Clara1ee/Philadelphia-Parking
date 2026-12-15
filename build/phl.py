@@ -15,7 +15,7 @@ Output: data/phl/*.json in the shared format (build/README.md).
 """
 
 import collections, json, os, re, sys
-from common import K, M, dump, simplify, encode, seg_compass, SegIndex
+from common import dump, simplify, encode, seg_compass, SegIndex
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 RAW = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'raw', 'phl')
