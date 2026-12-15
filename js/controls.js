@@ -72,7 +72,6 @@ $('city').onchange = event => {
   location.hash = event.target.value;
   location.reload();
 };
-$('q').placeholder = `Address, like ${CITY.example}`;
 
 /* ---------- address search ---------- */
 const STREET_WORDS = {
@@ -197,7 +196,7 @@ $('loc').onclick = () => {
     sheet = $('sheet');
   let startY = null;
   const set = mode => {
-    sheet.classList.remove('full', 'peek');
+    sheet.classList.remove('full', 'peek', 'fit');
     if (mode) sheet.classList.add(mode);
   };
   grip.addEventListener('pointerdown', event => {
@@ -212,6 +211,10 @@ $('loc').onclick = () => {
     startY = null;
     if (Math.abs(dy) < 8) set(full ? '' : 'full');
     else if (dy < 0) set(peek ? '' : 'full');
-    else set(full ? '' : 'peek');
+    else if (full) set('');
+    else if ($('panel').querySelector('.intro.start')) dismissIntro();
+    else if (peek)
+      $('x').click(); // a second swipe down closes the card
+    else set('peek');
   });
 }

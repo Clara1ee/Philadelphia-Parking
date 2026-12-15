@@ -43,27 +43,44 @@
   </head>
   <body>
     <header>
-      <h1><i>P</i><span id="brand">Parking check</span></h1>
-      <select class="city" id="city" aria-label="City"></select>
-      <form class="search" id="sf" role="search">
-        <input id="q" list="names" placeholder="Search an address" aria-label="Search an address" autocomplete="off" />
-        <button type="submit">Go</button>
-      </form>
-      <datalist id="names"></datalist>
-      <button class="hb" id="loc" type="button" aria-label="Use my location">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <circle cx="12" cy="12" r="7" />
-          <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-          <path d="M12 1.5v3.5M12 19v3.5M1.5 12H5M19 12h3.5" /></svg
-        ><span>Use my location</span>
-      </button>
-      <button class="hb" id="tbtn" type="button" aria-expanded="false" aria-label="Change the time to check">Now</button>
-      <nav class="tools" id="tools" aria-label="Tools">
-        <button type="button" id="nav-find">Find a spot</button>
-        <button type="button" id="nav-car">My car</button>
-        <button type="button" id="nav-scan">Scan a sign</button>
-        <button type="button" id="nav-alerts">Snow &amp; events</button>
-      </nav>
+      <div class="hrow hrow-top">
+        <div class="place">
+          <h1>
+            <button class="logo" id="logo" type="button" aria-label="How this app works">P</button
+            ><span id="brand">Parking check</span>
+          </h1>
+          <select class="city" id="city" aria-label="City"></select>
+        </div>
+        <form class="search" id="sf" role="search">
+          <input
+            id="q"
+            type="search"
+            enterkeyhint="search"
+            list="names"
+            placeholder="Address"
+            aria-label="Search an address"
+            autocomplete="off"
+          />
+          <button type="submit">Go</button>
+        </form>
+        <datalist id="names"></datalist>
+        <button class="hb" id="loc" type="button" aria-label="Use my location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="7" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            <path d="M12 1.5v3.5M12 19v3.5M1.5 12H5M19 12h3.5" /></svg
+          ><span>Use my location</span>
+        </button>
+      </div>
+      <div class="hrow hrow-actions">
+        <button class="hb" id="tbtn" type="button" aria-expanded="false" aria-label="Change the time to check">Now</button>
+        <nav class="tools" id="tools" aria-label="Tools">
+          <button type="button" id="nav-find">Find a spot</button>
+          <button type="button" id="nav-car">My car</button>
+          <button type="button" id="nav-scan">Scan a sign</button>
+          <button type="button" id="nav-alerts">Snow &amp; events</button>
+        </nav>
+      </div>
     </header>
     <main>
       <div id="map">

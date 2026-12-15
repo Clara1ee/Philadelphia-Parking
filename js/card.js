@@ -20,8 +20,13 @@ const mapsLink = (lat, lng) => `https://www.google.com/maps/search/?api=1&query=
 
 function openSheet(size) {
   const sheet = $('sheet');
-  sheet.classList.remove('min', 'peek');
+  sheet.classList.remove('min', 'peek', 'fit', 'closed');
   if (size) sheet.classList.add(size);
+}
+/** Phones: slide the sheet away so the map fills the screen (on wide screens the panel stays). */
+function closeSheet() {
+  $('sheet').classList.remove('min', 'peek', 'full', 'fit');
+  $('sheet').classList.add('closed');
 }
 function closeButton() {
   $('x').onclick = () => {
@@ -331,32 +336,47 @@ function showGarage(garage) {
 
 const HERO_SVG = `<svg viewBox="0 0 340 150" role="img" aria-label="A pole with four confusing parking signs turns into one clear answer"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe3f5"/><stop offset="1" stop-color="#eef2f6"/></linearGradient></defs><rect width="340" height="150" fill="url(#hg)" opacity=".6"/><rect x="0" y="132" width="340" height="18" fill="#1e2226"/><rect x="0" y="128" width="340" height="5" fill="#b8bec6"/><rect x="66" y="8" width="7" height="124" rx="2" fill="#7c858f"/><rect x="72" y="8" width="2" height="124" fill="#a8b0b8"/><g font-family="Overpass,Arial,sans-serif" font-weight="800" text-anchor="middle"><rect x="22" y="10" width="94" height="28" rx="3" fill="#fff" stroke="#d42a2f" stroke-width="2.5"/><text x="69" y="23" font-size="10.5" fill="#d42a2f">NO PARKING</text><text x="69" y="33" font-size="8.5" fill="#d42a2f">7–9 AM MON–FRI</text><rect x="22" y="42" width="94" height="28" rx="3" fill="#fff" stroke="#13824a" stroke-width="2.5"/><text x="69" y="55" font-size="10.5" fill="#13824a">2 HR PARKING</text><text x="69" y="65" font-size="8.5" fill="#13824a">8 AM–6 PM PAY</text><rect x="22" y="74" width="94" height="24" rx="3" fill="#d42a2f"/><text x="69" y="90" font-size="10.5" fill="#fff">TOW ZONE</text><rect x="22" y="102" width="94" height="24" rx="3" fill="#fff" stroke="#15181c" stroke-width="2"/><text x="69" y="118" font-size="9.5" fill="#15181c">PERMIT AREA</text><path d="M132 70h44" stroke="#15181c" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round"/><path d="M172 62l10 8-10 8" fill="none" stroke="#15181c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="196" y="18" width="128" height="104" rx="16" fill="#fff" stroke="#d6dbe0"/><rect x="206" y="28" width="108" height="56" rx="10" fill="#13824a"/><text x="260" y="52" font-size="15" fill="#fff">Yes, until</text><text x="260" y="72" font-size="15" fill="#fff">6 PM</text><rect x="206" y="92" width="64" height="8" rx="4" fill="#13824a"/><rect x="270" y="92" width="22" height="8" fill="#e2a400"/><rect x="292" y="92" width="22" height="8" rx="4" fill="#d42a2f"/><text x="260" y="114" font-size="9.5" font-weight="600" fill="#59606a">Paid · 2-hour limit</text></g></svg>`;
 
-function intro() {
+const INTRO_OFF = 'pp-intro-off';
+const PHONE = matchMedia('(max-width: 899px)'); // matches the phone layout in css/app.css
+
+/**
+ * The start card. Once someone closes it, later launches open straight onto the map;
+ * the logo brings it back (show = true).
+ */
+function intro(show) {
   if (appState.sel || !cityData.garages) return;
-  $('sheet').classList.add('min');
-  const tries = CITY.tries
+  if (show) storage.del(INTRO_OFF);
+  else if (storage.get(INTRO_OFF) && PHONE.matches) {
+    closeSheet();
+    return;
+  }
+  openSheet('fit');
+  const examples = CITY.tries
     .map(
       ([question, target, sub], i) =>
         `<button type="button" data-q="${escapeHtml(question)}"><span class="dot" style="background:${i ? 'var(--red)' : 'var(--grn)'}">${escapeHtml(target[0])}</span><span><b>${escapeHtml(target)}</b>${escapeHtml(sub)}</span></button>`,
     )
     .join('');
-  $('panel').innerHTML =
-    `<div class="intro"><div class="hero">${HERO_SVG}</div><h2>Can I park here? One tap, one clear answer.</h2>
-  <p>Tap any curb on the map or search an address in ${escapeHtml(CITY.name)}. You get yes or no, until when, what it costs, and the rule behind it.${cityData.garages.length ? ' Blue P tags are public garages and lots.' : ''}</p>
-  <div class="try" id="try">${tries}<button type="button" data-tool="nav-find">${icon('find')}<span><b>Find a spot</b>Legal for your whole visit</span></button>${HAS_CLAUDE ? `<button type="button" data-tool="nav-scan">${icon('scan')}<span><b>Scan a sign</b>Answer from a photo</span></button>` : `<button type="button" data-tool="nav-car">${icon('car')}<span><b>My car</b>Move-by time and reminder</span></button>`}</div>
-  <div class="stat mini">${CITY.stats(cityData, segments)
+  const stats = CITY.stats(cityData, segments)
     .map(([number, label]) => `<div><b>${escapeHtml(number)}</b><span>${escapeHtml(label)}</span></div>`)
-    .join('')}</div>
-  <details class="box"><summary>How exact is it?</summary><p>${escapeHtml(CITY.exact)}</p></details>
-  <p class="fine">${escapeHtml(CITY.sources)}</p></div>`;
+    .join('');
+  $('panel').innerHTML = `<div class="intro start"><button class="close" id="x" type="button" aria-label="Close">×</button>
+  <div class="hero">${HERO_SVG}</div><h2>Can I park here? One tap, one clear answer.</h2>
+  <p>Tap any curb on the map or search an address. You get yes or no, until when, what it costs, and the rule behind it.</p>
+  <div class="try" id="try">${examples}</div>
+  <details class="box"><summary>About the data</summary>
+  <div class="stat mini">${stats}</div>
+  <p>${escapeHtml(CITY.exact)}${cityData.garages.length ? ' Blue P tags are public garages and lots.' : ''}</p>
+  <p class="fine">${escapeHtml(CITY.sources)}</p></details></div>`;
+  $('x').onclick = dismissIntro;
   $('try').onclick = event => {
     const button = event.target.closest('button');
     if (!button) return;
-    if (button.dataset.tool) {
-      $(button.dataset.tool).click();
-      return;
-    }
     $('q').value = button.dataset.q;
     $('sf').requestSubmit();
   };
+}
+function dismissIntro() {
+  storage.set(INTRO_OFF, true);
+  closeSheet();
 }

@@ -4,6 +4,11 @@
 
 document.title = `Parking check · ${CITY.short}`;
 $('brand').textContent = `${CITY.short} parking check`;
+$('logo').onclick = () => {
+  appState.sel = null;
+  setSelection(null);
+  intro(true);
+};
 $('dt').setAttribute('aria-label', `Date and time in ${CITY.name}`);
 legend();
 
