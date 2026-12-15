@@ -4,6 +4,12 @@ Tap a curb and find out if you can park there, until when, and how much it costs
 
 **Try it:** https://clara1ee.github.io/Philadelphia-Parking/
 
+<p>
+  <img src="docs/curb.png" width="250" alt="Tapping a curb on Arch St shows: Yes, free now, until 8 AM, then $4/hr">
+  <img src="docs/nyc.png" width="250" alt="Manhattan streets colored by what's allowed right now">
+  <img src="docs/find.png" width="250" alt="Find a spot: enter where you're going, when, and for how long">
+</p>
+
 On an iPhone, open the link in Safari, tap Share, then Add to Home Screen. It works like an app after that, even with no signal.
 
 ## Why
