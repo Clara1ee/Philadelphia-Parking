@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 APP = pathlib.Path(sys.argv[1]).resolve()
 DEFAULT_CITY = "phl"
-SKIP_DIRS = {"build", "raw", "docs", ".git", "__pycache__"}
+SKIP_DIRS = {"build", "raw", "docs", "tests", ".git", "__pycache__"}
 FONT = "/usr/share/fonts/opentype/inter/InterDisplay-Bold.otf"
 BG = "#1e2226"
 
@@ -84,7 +84,7 @@ html = html.replace("</body>", FOOT + "\n</body>")
 def served(p):
     rel = p.relative_to(APP)
     return (p.is_file() and not SKIP_DIRS & set(rel.parts) and not rel.name.startswith(".")
-            and rel.suffix not in {".md", ".py", ".pyc"} and rel.name != "sw.js")
+            and rel.suffix not in {".md", ".py", ".pyc", ".toml"} and rel.name != "sw.js")
 files = sorted(str(p.relative_to(APP)) for p in APP.rglob("*") if served(p))
 precache = ["./"] + [f for f in files if not f.startswith("data/") or f.startswith(f"data/{DEFAULT_CITY}/")]
 h = hashlib.sha256()
