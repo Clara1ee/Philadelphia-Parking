@@ -87,7 +87,7 @@ const CITIES = {
     permitLine: () => null, permitVerdict: () => '',
     unknown(c) { return c.zone ? ['temporary signs for film shoots, moves or events', 'signs missing from DOT’s inventory'] : ['every sign on this curb: none are on record here'] },
     zoneNote: () => '',
-    stats: (D, segs) => [['52,427', 'signs placed on the curb'], [D.zones.length.toLocaleString(), 'curb stretches'], [segs.filter(s => s[11]).length.toLocaleString(), 'blocks with meter rates'], ['2026–27', 'street-cleaning holidays']],
+    stats: (D, segs) => [['52,427', 'signs placed on the curb'], ['50,690', 'curb stretches'], [segs.filter(s => s[11]).length.toLocaleString(), 'blocks with meter rates'], ['2026–27', 'street-cleaning holidays']],
     exact: 'Every curb answer comes from NYC DOT’s inventory of current street signs. Each sign is placed by its position and arrow, so the curb between two poles gets the rules pointing at it. Meter prices come from DOT’s ParkNYC block faces. Street cleaning is off on the official Alternate Side Parking holidays, and meters are off on Sundays and major legal holidays.',
     sources: 'Sources: NYC Open Data (DOT parking regulation signs, ParkNYC meter block faces, street centerline), NYC DOT 2026 and 2027 Alternate Side Parking calendars, and NYC311 meter rules. Downloaded December 14, 2026. About 3,900 Manhattan signs have no position in DOT’s data and aren’t shown.',
     presets: [],
