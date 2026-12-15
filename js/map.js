@@ -241,6 +241,10 @@ function initMap() {
       maxZoom: 19.5,
       attributionControl: false,
       maxBounds: CITY.bounds,
+      // Show new detail as soon as it is ready instead of cross-fading it in for 300 ms after every zoom.
+      fadeDuration: 0,
+      // iPhones draw at 3x. 2x looks the same for these lines and is a much smaller canvas to repaint.
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     });
   } catch (error) {
     $('load').innerHTML = '<div><b>This browser can’t draw the map.</b>It needs WebGL turned on.</div>';
