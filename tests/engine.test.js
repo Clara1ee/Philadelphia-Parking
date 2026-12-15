@@ -236,6 +236,40 @@ test('pgh', 'residential permit areas apply only in their posted hours', app => 
   if (end <= 23 * 60) assert.equal(at(app, curb, 2026, 12, day, 23, 30).kind, 'g');
 });
 
+test('pgh', 'South Side meters run late Thursday to Saturday and Sunday evening (Parking Authority policy)', app => {
+  const curb = curbAt(app, 'E CARSON ST', 1800);
+  assert.equal(curb.meters[0][6], 'south-side');
+  assert.equal(at(app, curb, 2026, 12, 17, 23, 0).kind, 'm'); // Thursday 11 PM
+  assert.equal(at(app, curb, 2026, 12, 19, 2, 0).kind, 'm'); // Saturday 2 AM, Friday night
+  assert.equal(at(app, curb, 2026, 12, 19, 4, 0).kind, 'g'); // Saturday 4 AM
+  assert.equal(at(app, curb, 2026, 12, 15, 20, 0).kind, 'g'); // Tuesday 8 PM
+  assert.equal(at(app, curb, 2026, 12, 20, 19, 0).kind, 'm'); // Sunday 7 PM
+});
+
+test('pgh', 'Butler St in Lawrenceville is paid until midnight, and 2 AM after Friday and Saturday', app => {
+  const curb = curbAt(app, 'BUTLER ST', 4000);
+  assert.equal(curb.meters[0][6], 'lawrenceville');
+  assert.equal(at(app, curb, 2026, 12, 16, 23, 30).kind, 'm'); // Wednesday 11:30 PM
+  assert.equal(at(app, curb, 2026, 12, 19, 1, 30).kind, 'm'); // Saturday 1:30 AM
+  assert.equal(at(app, curb, 2026, 12, 17, 1, 30).kind, 'g'); // Thursday 1:30 AM
+});
+
+test('pgh', 'meters are free on the Parking Authority holidays, permit areas are not', app => {
+  const curb = curbAt(app, 'FORBES AVE', 3700);
+  assert.match(at(app, curb, 2026, 11, 27, 10, 0).text, /day after Thanksgiving/);
+  assert.match(at(app, curb, 2026, 12, 26, 10, 0).text, /day after Christmas/);
+  assert.equal(at(app, curb, 2026, 12, 28, 10, 0).kind, 'm');
+});
+
+test('pgh', 'a current payment point names the side of the block: 4100 Penn Ave, even side', app => {
+  const even = curbAt(app, 'PENN AVE', 4110),
+    odd = curbAt(app, 'PENN AVE', 4111);
+  assert.equal(even.meters[0][7], 'even');
+  assert.equal(app.CITY.meterLine.forCurb(even).heading, 'Meters on this side');
+  assert.equal(odd.meters[0][7], '');
+  assert.equal(app.CITY.meterLine.forCurb(odd).heading, 'Meters on this block');
+});
+
 /* ------------------------------------------------------------ runner */
 (async () => {
   const only = process.argv[2];

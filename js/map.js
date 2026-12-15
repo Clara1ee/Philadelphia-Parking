@@ -263,7 +263,8 @@ function garageMarkers() {
   if (markers.length || !D.garages || !S.mapReady) return;
   for (const g of D.garages) {
     const el = document.createElement('button'),
-      first = g[4].find(r => /1 hour|per hour/i.test(r[0]));
+      // the marker shows the shortest stay's price: the 1-hour or per-hour rate, else the first non-monthly rate
+      first = g[4].find(r => /1 hour|per hour/i.test(r[0])) || g[4].find(r => !/monthly/i.test(r[0]));
     el.type = 'button';
     el.className = 'gm' + (g[6] === 'l' ? ' l' : '');
     el.innerHTML = '<b>P</b>' + (first ? esc(String(first[1]).replace(/\.00$/, '')) : g[6] === 'g' ? 'Monthly' : '');

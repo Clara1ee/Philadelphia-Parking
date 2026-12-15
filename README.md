@@ -89,8 +89,19 @@ They need nothing but Node.
 
 ## Accuracy
 
-The posted sign always wins, so double check it. The data was downloaded and the rules were checked on December 14, 2026. Some known gaps:
+The posted sign always wins, so double check it. The data was downloaded and the rules were checked on December 14, 2026.
 
-- Philadelphia doesn't publish sign data outside Center City, and its meter list is from 2015.
-- Pittsburgh's meter hours were last updated in 2018, and the data doesn't say which side of the street the meters are on.
-- Cities don't publish private garage prices, so the ones shown can be out of date.
+What changed in December 2026:
+
+- Pittsburgh meter hours now come from the Parking Authority's current meter policy instead of 2018 pay-station records. That adds the late-night hours on the South Side and on Butler Street in Lawrenceville, and the Authority's list of holidays with free meters.
+- Pittsburgh now knows the side of the street for about 1,000 metered curbs, from the Authority's current payment points, which are filed by block and odd or even side. It also picked up 339 metered blocks that the older metered-streets map was missing.
+- The 12 Pittsburgh Parking Authority garages are on the map with the rates from their own pages.
+
+Gaps that are still open, and why:
+
+- **Philadelphia signs outside Center City.** The only sign-level data is the city's SMART project survey of the 112 blocks between Broad and 6th. The same dataset has an INRIX inventory covering all of greater Center City, including Rittenhouse, but where both exist they agree on only about 55% of the curb. INRIX marks most curbs the city calls unrestricted as no parking, so it stays out of the answers. The city plans a citywide version (about $10 million, no date yet).
+- **Philadelphia meter list from 2015.** The PPA hasn't published a newer one. Center City rates use the PPA's July 2025 schedule, but meter hours and time limits everywhere, and rates outside Center City, still come from 2015.
+- **Pittsburgh time limits and rush-hour bans** still come from pay-station records last edited in 2018. The Authority doesn't publish them anywhere newer. About a third of Pittsburgh's metered curbs still don't say which side the meters are on.
+- **Private garage prices** aren't published as open data in any of the three cities. Philadelphia and Pittsburgh show only the parking authorities' own garages, and NYC shows none.
+
+What would close them: a Right-to-Know request to the PPA for its current meter and kiosk inventory, the same to the Pittsburgh Parking Authority for time limits, the city's citywide curb data when it ships, a feed from a booking service like SpotHero or ParkWhiz for private garages, and people logging signs in the app.

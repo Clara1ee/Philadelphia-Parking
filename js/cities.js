@@ -156,6 +156,29 @@ const NYC_ASP = new Map(
   }),
 );
 
+/* Pittsburgh: the Parking Authority's published list of holidays with no meter enforcement
+   (Meter Policies page, checked December 14, 2026). Later years aren't published yet. */
+const PGH_DISTRICTS = {
+  'south-side': 'South Side Parking Enhancement District',
+  lawrenceville: 'Lawrenceville Mobility Enhancement District',
+};
+const PGH_METER_HOLIDAYS = new Map([
+  ['2026-01-01', 'New Year’s Day'],
+  ['2026-01-19', 'Martin Luther King Day'],
+  ['2026-04-03', 'Good Friday'],
+  ['2026-05-25', 'Memorial Day'],
+  ['2026-06-19', 'Juneteenth'],
+  ['2026-07-04', 'Independence Day'],
+  ['2026-09-07', 'Labor Day'],
+  ['2026-11-11', 'Veterans Day'],
+  ['2026-11-26', 'Thanksgiving'],
+  ['2026-11-27', 'the day after Thanksgiving'],
+  ['2026-11-28', 'Small Business Saturday'],
+  ['2026-12-25', 'Christmas'],
+  ['2026-12-26', 'the day after Christmas'],
+  ['2027-01-01', 'New Year’s Day'],
+]);
+
 /* NYC "major legal holidays": meters are not in effect (DOT / NYC311). */
 const NYC_MLH = new Set([
   '2026-01-01',
@@ -258,7 +281,8 @@ const CITIES = {
         src: 'City meter inventory (2015). The current rate isn’t published.',
       };
     },
-    // "where this comes from" lines on the curb card: [trust level, trust label]
+    // "where this comes from" lines on the curb card: [trust level, trust label].
+    // meterLine may also have forCurb(c) -> { heading, src, tag } when it depends on the curb (Pittsburgh).
     meterLine: {
       src: 'City meter inventory (2015) for hours and limits.',
       tag: ['md', 'Medium: hours are from 2015, check the kiosk'],
@@ -404,13 +428,13 @@ const CITIES = {
       ['2000 Penn Ave', 'Strip District', '2000 Penn Ave'],
     ],
     exact:
-      'Pittsburgh doesn’t publish sign-by-sign data. Answers come from the Parking Authority’s metered streets, meter-area rates and pay stations, and the residential permit areas. Anything else, like loading zones or sweeping days, is marked unknown.',
+      'Pittsburgh doesn’t publish sign-by-sign data. Answers come from the Parking Authority’s metered streets and current payment points, its published meter hours (including the late-night South Side and Lawrenceville districts) and holidays, meter-area rates, and the residential permit areas. Anything else, like loading zones or sweeping days, is marked unknown.',
     sources:
-      'Sources: Western Pennsylvania Regional Data Center (city street centerlines, metered streets, meter areas, pay stations, residential permit parking areas). Downloaded December 14, 2026.',
+      'Sources: Western Pennsylvania Regional Data Center (city street centerlines, metered streets, meter areas, current payment points, pay stations, residential permit parking areas), downloaded December 14, 2026. Meter hours, holidays and garage rates: Pittsburgh Parking Authority website, checked December 14, 2026.',
     stats: (D, segs) => [
       [segs.filter(s => s.meters).length.toLocaleString(), 'metered blocks'],
       [segs.filter(s => s.permit).length.toLocaleString(), 'permit-area blocks'],
-      [D.garages.length, 'Parking Authority lots'],
+      [D.garages.length, 'Parking Authority garages and lots'],
       ['25', 'meter areas with rates'],
     ],
     presets: [],
@@ -425,30 +449,58 @@ const CITIES = {
       g: 'Garage',
       l: 'Pittsburgh Parking Authority lot',
       link: 'Parking Authority',
-      note: 'Lot rates come from the city’s pay-station records, last edited in 2018. Confirm at the pay station.',
+      note: 'Garage rates are from each Parking Authority garage page, checked December 14, 2026. Lot rates come from the city’s pay-station records, last edited in 2018. Private garages don’t publish rates as open data, so they aren’t on this map.',
     },
     snow: false,
     cleaning: null, // sweeping routes exist but their schedule isn't published as data
-    holiday: () => null,
-    suspended: () => false,
-    rate: (ctx, band) =>
-      band[4]
-        ? {
-            text: `${money2(band[4])}/hr`,
-            perHour: band[4] / 100,
-            src: 'Pittsburgh Parking Authority meter areas, updated November 2026',
-          }
-        : {
-            text: band[5] || 'Dynamic pricing',
-            perHour: 0,
-            src: 'This area uses demand pricing; the pay station shows the rate.',
-          },
-    meterLine: {
-      src: 'Metered streets (Jan 2024), meter-area rates (Nov 2026) and pay-station hours (2018). The data doesn’t say which side of the street the meters are on.',
-      tag: ['md', 'Medium: check the pay station'],
-      none: null,
+    holiday: (p, state) => {
+      const name = state.metered && PGH_METER_HOLIDAYS.get(p.ymd);
+      return name ? `Free: ${name}, the Parking Authority doesn’t enforce meters` : null;
     },
-    signLine: { src: 'Pittsburgh Parking Authority pay-station restrictions (2018)', tag: ['md', 'Medium: record from 2018'] },
+    suspended: () => false,
+    /* Pittsburgh meter bands carry two extra fields:
+       band[6] = hours district ('standard', 'south-side', 'lawrenceville');
+       band[7] = 'odd' | 'even' when a current payment point names this side of the block, else ''. */
+    rate(ctx, band) {
+      const district = PGH_DISTRICTS[band[6]];
+      if (!band[4])
+        return {
+          text: band[5] || 'Dynamic pricing',
+          perHour: 0,
+          src:
+            band[5] && band[5] !== 'Dynamic pricing'
+              ? 'The city’s meter areas have no rate for this block.'
+              : 'This area uses demand pricing; the meter shows the rate.',
+        };
+      return {
+        text: `${money2(band[4])}/hr`,
+        perHour: band[4] / 100,
+        src: district
+          ? `Base rate from the meter areas (Nov 2026). The ${district} can price by demand, so the meter shows the current rate.`
+          : 'Pittsburgh Parking Authority meter areas, updated November 2026',
+      };
+    },
+    meterLine: {
+      src: 'Hours from the Parking Authority’s meter policy (checked Dec 2026); time limits from pay-station records (2018).',
+      tag: ['md', 'Medium: check the meter'],
+      none: null,
+      /** Pittsburgh knows the side only where a current payment point names it. */
+      forCurb(c) {
+        const side = c.meters[0][7];
+        return side
+          ? {
+              heading: 'Meters on this side',
+              src: `${this.src} A current payment point covers the ${side}-numbered side of this block.`,
+              tag: ['hi', 'High: current payment point'],
+            }
+          : {
+              heading: 'Meters on this block',
+              src: `${this.src} The data doesn’t say which side of the street the meters are on.`,
+              tag: this.tag,
+            };
+      },
+    },
+    signLine: { src: 'Rush-hour rules from pay-station records (2018)', tag: ['md', 'Medium: record from 2018'] },
     curbMap: null,
     closurePermitUrl: null,
     /** Pittsburgh permit entries are [area, 'B', spans for cars without a permit, grace minutes, neighborhood]. */

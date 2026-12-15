@@ -127,13 +127,14 @@ function sourceLines(c, p) {
   }
   if (c.meters && c.meters.length) {
     const hours = new Set(c.meters.map(b => `${daysTxt(b[0])} ${mt(b[1])} to ${mt(b[2])}${b[3] ? `, ${dur(b[3])} limit` : ''}`));
-    const rate = CITY.rate(c, c.meters[0]);
+    const rate = CITY.rate(c, c.meters[0]),
+      line = CITY.meterLine.forCurb ? CITY.meterLine.forCurb(c) : CITY.meterLine;
     add(
       'var(--amb)',
-      'Meters on this side',
+      line.heading || 'Meters on this side',
       `${[...hours].join('; ')}. Rate ${rate.text}. Free outside these hours.`,
-      `${CITY.meterLine.src} ${rate.src}`,
-      CITY.meterLine.tag,
+      `${line.src} ${rate.src}`,
+      line.tag,
     );
   } else if (!c.zone && CITY.meterLine.none) {
     const { text, src, tag } = CITY.meterLine.none;

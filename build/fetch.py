@@ -43,6 +43,8 @@ NYC_SETS = {
 
 # Western Pennsylvania Regional Data Center (CKAN). dataset -> (file, resource format)
 WPRDC = 'https://data.wprdc.org/api/3/action/package_show?id='
+WPRDC_SEARCH = 'https://data.wprdc.org/api/3/action/datastore_search?'
+PGH_ADDRESS_POINTS = 'ddc46dc5-65bf-42d2-b67d-dd45954b25da'  # Allegheny County address points (PA South feet)
 PGH_SETS = {
     'centerline.geojson': ('pittsburgh-street-centerlines', 'GeoJSON'),
     'metered_streets.geojson': ('metered-streets-pittsburgh-parking-authority', 'GeoJSON'),
@@ -99,6 +101,18 @@ def fetch_pgh(raw):
         # the first resource of the wanted format is the current one (later ones are archives)
         res = next(r for r in meta['resources'] if r['format'].lower() == fmt.lower())
         get(res['url'], os.path.join(raw, out))
+    # Allegheny County address points for the hand-checked garages (build/pgh_garages.json)
+    with open(os.path.join(os.path.dirname(__file__), 'pgh_garages.json')) as f:
+        addresses = [g['geocode'] for g in json.load(f)['places'] if 'geocode' in g]
+    found = {}
+    for address in addresses:
+        query = urllib.parse.urlencode(
+            {'resource_id': PGH_ADDRESS_POINTS, 'filters': json.dumps({'FULL_ADDRE': address}), 'limit': 20}
+        )
+        rows = json.load(urllib.request.urlopen(WPRDC_SEARCH + query, timeout=60))['result']['records']
+        found[address] = [r['geometry'] for r in rows if r['MUNICIPALI'] == 'CITY OF PITTSBURGH' and r['STATUS'] == 'ACTIVE']
+    with open(os.path.join(raw, 'garage_addresses.json'), 'w') as f:
+        json.dump(found, f, indent=1)
 
 
 if __name__ == '__main__':

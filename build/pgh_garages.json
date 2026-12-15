@@ -1,0 +1,188 @@
+{
+  "_about": "Pittsburgh Parking Authority garages, copied by hand from each garage's page on pittsburghparking.com (Facilities > Garages and Attended Lots). Positions come from Allegheny County address points (fetched by build/fetch.py pgh), or else from the address placed on the city street centerline (build/pgh.py). 'near' places a garage that has no street number between two cross streets.",
+  "checked": "2026-12-14",
+  "places": [
+    {
+      "name": "First Avenue Garage",
+      "address": "600 First Ave",
+      "geocode": "600 1ST AVE",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$7", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 2 hours", "$8"],
+        ["Up to 4 hours", "$10"],
+        ["Over 4 hours", "$13"],
+        ["Night", "$6", "Mon to Fri, in after 4 PM, out by 4 AM"],
+        ["Saturday, Sunday or holiday", "$6"],
+        ["Events", "$6 to $15"],
+        ["Monthly", "$230"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/First-Avenue-Garage-and-Station"
+    },
+    {
+      "name": "Forbes Semple Garage",
+      "address": "210 Meyran Ave",
+      "geocode": "210 MEYRAN AVE",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$5", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 2 hours", "$6"],
+        ["Up to 4 hours", "$8"],
+        ["Over 4 hours", "$18"],
+        ["Night", "$6", "Mon to Fri, in after 4 PM, out by 5 AM"],
+        ["Saturday, Sunday or holiday", "$6"],
+        ["Monthly", "$250"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Forbes-Semple-Garage"
+    },
+    {
+      "name": "Ft. Duquesne & Sixth Garage",
+      "address": "126 6th St",
+      "geocode": "126 6TH ST",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$7", "Mon to Fri, 4 AM to 4 PM"],
+        ["Up to 2 hours", "$9"],
+        ["Up to 4 hours", "$12"],
+        ["Over 4 hours", "$16"],
+        ["Night", "$8", "Mon to Fri, in after 4 PM, out by 4 AM"],
+        ["Saturday, Sunday or holiday", "$8"],
+        ["Events", "$10 to $20"],
+        ["Monthly", "$260"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Ft.-Duquesne-Sixth-Garage"
+    },
+    {
+      "name": "Grant Street Transportation Center",
+      "address": "55 11th St",
+      "geocode": "55 11TH ST",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 2 hours", "$6", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 4 hours", "$8"],
+        ["Up to 6 hours", "$10"],
+        ["Over 6 hours", "$13"],
+        ["Night", "$6", "Mon to Fri, in after 4 PM, out by 5 AM"],
+        ["Saturday, Sunday or holiday", "$6"],
+        ["Monthly", "$260"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Grant-Street-Transportation-Center"
+    },
+    {
+      "name": "Mellon Square Garage",
+      "address": "529-540 Smithfield St",
+      "geocode": "530 SMITHFIELD ST",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$7", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 3 hours", "$12"],
+        ["Up to 4 hours", "$14"],
+        ["Over 4 hours", "$20"],
+        ["Night", "$8", "Mon to Fri, in after 4 PM, out by 5 AM"],
+        ["Saturday, Sunday or holiday", "$8"],
+        ["Monthly", "$350"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Mellon-Square"
+    },
+    {
+      "name": "Monongahela Wharf",
+      "address": "200-298 Fort Pitt Blvd",
+      "geocode": "250 FORT PITT BLVD",
+      "hours": "Mon to Fri, 5:30 AM to 4 PM",
+      "rates": [
+        ["Weekday flat", "$10", "Mon to Fri, 5:30 AM to 4 PM; rate page dated Nov 2019"],
+        ["Weekend events", "$6"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Monongahela-Wharf"
+    },
+    {
+      "name": "Oliver Garage",
+      "address": "Oliver Ave, under Piatt Place",
+      "near": ["OLIVER AVE", "WOOD ST", "SMITHFIELD ST"],
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$6", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 2 hours", "$8"],
+        ["Up to 4 hours", "$13"],
+        ["Over 4 hours", "$19"],
+        ["Night", "$5", "Mon to Fri, in after 4 PM, out by 4 AM"],
+        ["Saturday, Sunday or holiday", "$5"],
+        ["Monthly", "$305"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Oliver-Garage"
+    },
+    {
+      "name": "Second Avenue Parking Plaza",
+      "address": "1250 Second Ave",
+      "geocode": "1250 2ND AVE",
+      "hours": "Mon to Fri, 4 AM to 6:30 PM",
+      "rates": [
+        ["Weekday flat", "$9", "Mon to Fri, 4 AM to 4 PM"],
+        ["Monthly", "$170"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Second-Avenue-Parking-Plaza"
+    },
+    {
+      "name": "Shadyside Garage",
+      "address": "714 Bellefonte St",
+      "geocode": "714 BELLEFONTE ST",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$3"],
+        ["Up to 3 hours", "$6"],
+        ["Up to 5 hours", "$9"],
+        ["Over 5 hours", "$12"],
+        ["Monthly", "$225"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Shadyside-Garage"
+    },
+    {
+      "name": "Smithfield-Liberty Garage",
+      "address": "111 9th St",
+      "geocode": "111 9TH ST",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$7", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 3 hours", "$12"],
+        ["Up to 4 hours", "$14"],
+        ["Over 4 hours", "$20"],
+        ["Night", "$8", "Mon to Fri, in after 4 PM, out by 5 AM"],
+        ["Saturday, Sunday or holiday", "$8"],
+        ["Monthly", "$325"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Smithfield-Liberty-Garage"
+    },
+    {
+      "name": "Third Avenue Garage",
+      "address": "238 Fourth Ave",
+      "geocode": "238 4TH AVE",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$7", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 2 hours", "$10"],
+        ["Up to 4 hours", "$14"],
+        ["Over 4 hours", "$20"],
+        ["Night", "$6", "Mon to Fri, in after 4 PM, out by 5 AM"],
+        ["Saturday, Sunday or holiday", "$6"],
+        ["Monthly", "$320"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Third-Avenue-Garage"
+    },
+    {
+      "name": "Wood-Allies Garage",
+      "address": "232 Boulevard of the Allies",
+      "geocode": "232 BLVD OF THE ALLIES",
+      "hours": "24 hours, 7 days",
+      "rates": [
+        ["Up to 1 hour", "$7", "Mon to Fri, 5 AM to 4 PM"],
+        ["Up to 2 hours", "$9"],
+        ["Up to 4 hours", "$12"],
+        ["Over 4 hours", "$16"],
+        ["Night", "$6", "Mon to Fri, in after 4 PM, out by 5 AM"],
+        ["Saturday, Sunday or holiday", "$6"],
+        ["Monthly", "$260"]
+      ],
+      "url": "https://www.pittsburghparking.com/Facilities/Wood-Allies-Garage"
+    }
+  ]
+}

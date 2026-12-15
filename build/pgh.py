@@ -2,13 +2,17 @@
 residential permit parking (RPP) areas, all from WPRDC (data.wprdc.org).
 
 Pittsburgh publishes no sign-by-sign data, so a curb's answer comes from:
-- metered street + its meter area's rate (areas updated Nov 2026) + the nearest pay station's
-  hours, time limit and rush-hour restriction (pay-station records were last edited in 2018);
+- metered street + its meter area's rate (areas updated Nov 2026);
+- meter hours from the Parking Authority's published enforcement policy (see ENFORCEMENT below),
+  including the late-night South Side and Lawrenceville districts;
+- the side of the street, where a current payment point is filed under the block's odd or even side;
+- the nearest pay station's time limit and rush-hour restriction (those records were last edited in 2018);
 - the RPP area it sits in (hours and the limit for cars without a permit).
 Everything else is left unknown in the app.
 """
 
-import os, json, re, sys, collections
+import os, csv, json, re, sys, collections
+from pyproj import Transformer
 from common import K, M, dump, simplify, encode, seg_compass, SegIndex
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -119,7 +123,45 @@ def area_of(pt):
     return None
 
 
-# ---------- pay stations (hours, limits, rush-hour rules) ----------
+# ---------- meter hours: the Parking Authority's enforcement policy ----------
+# Source: pittsburghparking.com > Enforcement and Metered Parking > Meter Policies, checked 2026-12-14.
+# Bands are [day mask (bit 0 = Sunday), start minute, end minute]; a night that runs past midnight is
+# split into its evening part and an early-morning part on the next day.
+def days(*names):
+    return sum(1 << DAY[n] for n in names)
+
+
+ENFORCEMENT = {
+    # On-street meters: 8:00am to 6:00pm, Monday through Saturday.
+    'standard': [[days('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'), 480, 1080]],
+    # South Side Parking Enhancement District (the South Side Flats meter zone): Mon-Wed 8am-6pm,
+    # Thu-Sat 8am to 3am the next day, Sunday 6pm to 3am Monday.
+    'south-side': [
+        [days('MON', 'TUE', 'WED'), 480, 1080],
+        [days('THU', 'FRI', 'SAT'), 480, 1440],
+        [days('SUN'), 1080, 1440],
+        [days('FRI', 'SAT', 'SUN', 'MON'), 0, 180],
+    ],
+    # Lawrenceville Mobility Enhancement District (Butler St, 3400-4600 blocks): 8am to midnight
+    # Mon-Thu, 8am to 2am the next day Fri and Sat.
+    'lawrenceville': [
+        [days('MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'), 480, 1440],
+        [days('SAT', 'SUN'), 0, 120],
+    ],
+}
+
+
+def enforcement_district(seg, area):
+    """Which ENFORCEMENT schedule a metered block follows."""
+    if area and area.get('pghdb_sde_ParkingAuthorityAreas') == 'South Side':
+        return 'south-side'
+    numbers = [n for n in seg['addr'] if n]
+    if seg['name'] == 'BUTLER ST' and numbers and 3400 <= min(numbers) and max(numbers) < 4600:
+        return 'lawrenceville'
+    return 'standard'
+
+
+# ---------- pay stations (time limits and rush-hour rules, last edited 2018) ----------
 terms = [f['properties'] for f in json.load(open(f'{RAW}/terminals.geojson'))['features']]
 TGRID = collections.defaultdict(list)
 for t in terms:
@@ -147,6 +189,86 @@ def limit_min(txt):
     return int(m.group(1)) * 60 if m else 0
 
 
+def rush_spans(t):
+    """Weekday no-parking spans from a pay station's restriction text, e.g. 'M-F, 7AM-9AM'."""
+    spans = []
+    for a1, b1 in re.findall(
+        r'(\d{1,2}(?::\d\d)?\s*[AP]?M?)\s*-\s*(\d{1,2}(?::\d\d)?\s*[AP]M)', (t.get('restrictio') or '').upper()
+    ):
+        if not re.search(r'[AP]M', a1):
+            a1 += b1[-2:]
+        spans.append([0b0111110, hm(a1), hm(b1), 0])
+    return spans
+
+
+# ---------- which side of the street: current payment points ----------
+# The Parking Authority's current payment-point list files its pay-by-plate meters under a block and
+# a side, e.g. "2100 PENN AVE (Odd)". That says this side of that block is paid parking.
+SUFFIX = {'ST', 'AVE', 'BLVD', 'WAY', 'RD', 'DR', 'DRIVE', 'PL', 'ALY', 'TER', 'SQ', 'CT', 'LN', 'PKWY', 'HWY', 'EXT', 'THE'}
+NUMBERED = {
+    'FIRST': '1ST',
+    'SECOND': '2ND',
+    'THIRD': '3RD',
+    'FOURTH': '4TH',
+    'FIFTH': '5TH',
+    'SIXTH': '6TH',
+    'SEVENTH': '7TH',
+    'EIGHTH': '8TH',
+    'NINTH': '9TH',
+    'TENTH': '10TH',
+    'ELEVENTH': '11TH',
+}
+DIRECTIONS = {'N', 'S', 'E', 'W'}
+
+
+def street_key(name):
+    """Street name without suffix words, with the direction last ('W GENERAL ROBINSON ST' == 'GENERAL ROBINSON ST W')."""
+    words = [NUMBERED.get(w, w) for w in norm(name).split() if w not in SUFFIX]
+    return tuple(sorted(w for w in words if w in DIRECTIONS)) + tuple(w for w in words if w not in DIRECTIONS)
+
+
+SIDED = collections.defaultdict(lambda: collections.defaultdict(set))  # street key -> block -> {'odd', 'even'}
+for row in csv.DictReader(open(f'{RAW}/payment_points.csv')):
+    m = re.match(r'\s*(\d+)\s+(.+?)\s*\((odd|even)\)\s*$', row['location'], re.I)
+    if m and row['status'] in ('Active', 'Created'):
+        SIDED[street_key(m.group(2))][int(m.group(1)) // 100 * 100].add(m.group(3).lower())
+
+
+def recorded_sides(seg):
+    """{'L': 'odd'|'even', ...} for the sides of seg that a current payment point names."""
+    blocks = SIDED.get(street_key(seg['name']))
+    if not blocks:
+        return {}
+    lo_l, hi_l, lo_r, hi_r = seg['addr']
+    out = {}
+    for side, lo, hi in (('L', lo_l, hi_l), ('R', lo_r, hi_r)):
+        if not (lo or hi):
+            continue
+        lo, hi = min(lo or hi, hi or lo), max(lo or hi, hi or lo)
+        parity = 'odd' if lo % 2 else 'even'
+        if any(parity in blocks[b] for b in range(lo // 100 * 100, hi + 1, 100) if b in blocks):
+            out[side] = parity
+    return out
+
+
+def meter_rate(a, t):
+    """(cents per hour, label) from the meter area, or else the nearest pay station."""
+    rate = (a or {}).get('rates') or (t or {}).get('rate') or ''
+    cents = round(float(re.search(r'\d+(?:\.\d+)?', rate).group()) * 100) if re.search(r'\d', rate) else 0
+    return cents, f"{rate.strip()}/hr" if cents else 'Dynamic pricing' if 'ynamic' in rate else ''
+
+
+def set_meters(s, sides, limit, cents, label, district, only_recorded=False):
+    for side in ('L', 'R'):
+        if only_recorded and side not in sides:
+            continue
+        # band: [day mask, start, end, limit minutes, cents, label, hours district, side record]
+        s['meters'][seg_compass(s['co'], side)] = [
+            [mask, start, end, limit, cents, label, district, sides.get(side, '')] for mask, start, end in ENFORCEMENT[district]
+        ]
+        stat['sides named by a payment point'] += side in sides
+
+
 ms = json.load(open(f'{RAW}/metered_streets.geojson'))['features']
 stat = collections.Counter()
 for f in ms:
@@ -158,39 +280,31 @@ for f in ms:
     mid = s['co'][len(s['co']) // 2]
     a = area_of(mid)
     t = near_terminal(mid, s['name'])
-    rate = (a or {}).get('rates') or (t or {}).get('rate') or ''
-    cents = round(float(re.search(r'\d+(?:\.\d+)?', rate).group()) * 100) if re.search(r'\d', rate) else 0
-    label = f"{rate.strip()}/hr" if cents else 'Dynamic pricing' if 'ynamic' in rate else ''
-    src = (a or {}).get('pghdb_sde_ParkingAuthorityAreas') or ''
-    bands = []
-    if t and days_mask(t.get('date1')) and time_range(t.get('time1')):
-        lim = limit_min(t.get('maxhours'))
-        for dk, tk in (('date1', 'time1'), ('date2', 'time2')):
-            mask, tr = days_mask(t.get(dk)), time_range(t.get(tk))
-            if mask and tr:
-                bands.append([mask, tr[0], tr[1], lim, cents, label, 'station'])
-        stat['hours from pay station'] += 1
-        rx = (t.get('restrictio') or '').upper()
-        if rx.strip():
-            spans = []
-            for a1, b1 in re.findall(r'(\d{1,2}(?::\d\d)?\s*[AP]?M?)\s*-\s*(\d{1,2}(?::\d\d)?\s*[AP]M)', rx):
-                if not re.search(r'[AP]M', a1):
-                    a1 += b1[-2:]
-                spans.append([0b0111110, hm(a1), hm(b1), 0])
-            if spans:
-                s['rush'] = spans
-    elif a:
-        tr = time_range(a.get('hours'))
-        mask = days_mask(a.get('days'))
-        lim = limit_min(a.get('parkinglen')) if 'nlimited' not in (a.get('parkinglen') or '') else 0
-        if tr and mask:
-            bands.append([mask, tr[0], tr[1], lim, cents, label, 'area'])
-        stat['hours from meter area'] += 1
+    cents, label = meter_rate(a, t)
+    if t:
+        limit = limit_min(t.get('maxhours'))
+        s['rush'] = rush_spans(t) or None
+        stat['limit from pay station'] += 1
     else:
-        stat['no hours found'] += 1
-    if bands:
-        for side in ('L', 'R'):
-            s['meters'][seg_compass(s['co'], side)] = bands
+        limit = limit_min(a.get('parkinglen')) if a and 'nlimited' not in (a.get('parkinglen') or '') else 0
+    district = enforcement_district(s, a)
+    stat[f'hours: {district}'] += 1
+    set_meters(s, recorded_sides(s), limit, cents, label, district)
+
+# Blocks missing from the metered-streets layer (last updated Jan 2024) that a current payment point
+# names: meters on the named side only.
+for s in segs:
+    if s['meters'] or s['cls']:
+        continue
+    sides = recorded_sides(s)
+    if not sides:
+        continue
+    mid = s['co'][len(s['co']) // 2]
+    a = area_of(mid)
+    cents, label = meter_rate(a, None)
+    district = enforcement_district(s, a)
+    set_meters(s, sides, 0, cents, label or 'See the meter for the rate', district, only_recorded=True)
+    stat['blocks added from payment points'] += 1
 print(dict(stat))
 
 # ---------- residential permit parking ----------
@@ -220,6 +334,68 @@ for s in segs:
         pstat['in permit area'] += 1
         break
 print(dict(pstat))
+
+
+# ---------- garages (hand-checked against pittsburghparking.com, build/pgh_garages.json) ----------
+def along(seg, number):
+    """Point on seg at house number, by the centerline's address ranges."""
+    lo, hi = min(n for n in seg['addr'] if n), max(seg['addr'])
+    t = 0.5 if hi == lo else min(1, max(0, (number - lo) / (hi - lo)))
+    co = seg['co']
+    k = min(int(t * (len(co) - 1)), len(co) - 2)
+    f = t * (len(co) - 1) - k
+    return [round(co[k][0] + f * (co[k + 1][0] - co[k][0]), 6), round(co[k][1] + f * (co[k + 1][1] - co[k][1]), 6)]
+
+
+ADDRESS_POINTS = json.load(open(f'{RAW}/garage_addresses.json'))
+TO_LNG_LAT = Transformer.from_crs('EPSG:2272', 'EPSG:4326', always_xy=True)  # PA South (feet) -> lng/lat
+
+
+def geocode(text):
+    """'600 1ST AVE' -> [lng, lat]: the county address point(s) for it, or else a point on the
+    centerline segment whose address range holds the number."""
+    points = [TO_LNG_LAT.transform(*map(float, re.findall(r'[-\d.]+', wkt)[:2])) for wkt in ADDRESS_POINTS.get(text, [])]
+    if points:
+        return [round(sum(p[0] for p in points) / len(points), 6), round(sum(p[1] for p in points) / len(points), 6)]
+    number, street = text.split(' ', 1)
+    key, number = street_key(street), int(number)
+    for s in segs:
+        nums = [n for n in s['addr'] if n]
+        if nums and street_key(s['name']) == key and min(nums) <= number <= max(nums):
+            return along(s, number)
+    sys.exit(f'garage address not found on the centerline: {text}')
+
+
+def between(street, cross_a, cross_b):
+    """Middle of `street` between its corners with two cross streets (closest segment ends)."""
+
+    def ends(name):
+        return [pt for s in segs if street_key(s['name']) == street_key(name) for pt in (s['co'][0], s['co'][-1])]
+
+    def corner(cross):
+        return min(
+            ((a, b) for a in ends(street) for b in ends(cross)),
+            key=lambda ab: ((ab[0][0] - ab[1][0]) * K) ** 2 + ((ab[0][1] - ab[1][1]) * M) ** 2,
+        )[0]
+
+    a, b = corner(cross_a), corner(cross_b)
+    return [round((a[0] + b[0]) / 2, 6), round((a[1] + b[1]) / 2, 6)]
+
+
+with open(os.path.join(os.path.dirname(__file__), 'pgh_garages.json')) as f:
+    GARAGES = [
+        [
+            g['name'],
+            g['address'],
+            between(*g['near']) if 'near' in g else geocode(g['geocode']),
+            g['hours'],
+            g['rates'],
+            g['url'],
+            'g',
+        ]
+        for g in json.load(f)['places']
+    ]
+print('garages', len(GARAGES))
 
 # ---------- lots (from pay stations) ----------
 lots = {}
@@ -266,6 +442,6 @@ for i, s in enumerate(segs):
 # ---------- write ----------
 R = [[i, s['perm'], 0, 0, s['meters'] or 0, 0] for i, s in enumerate(segs) if s['perm'] or s['meters']]
 dump({'names': names, 'g': [[s['n'], s['cls'], encode(simplify(s['co'], 1.0))] for s in segs]}, f'{OUT}/geo.json')
-dump({'times': [], 'r': R, 'garages': list(lots.values())}, f'{OUT}/rules.json')
+dump({'times': [], 'r': R, 'garages': GARAGES + list(lots.values())}, f'{OUT}/rules.json')
 dump({'pol': POL, 'zones': ZONES, 'hyd': [], 'sp': [], 'core': [], 'area': [], 'rowdsArea': []}, f'{OUT}/zones.json')
 dump({'addr': [s['addr'] for s in segs], 'clos': {}, 'fetched': '2026-12-14'}, f'{OUT}/details.json')
